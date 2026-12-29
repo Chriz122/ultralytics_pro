@@ -1,577 +1,533 @@
-# ultralytics_pro - Model Package
+# ultralytics_pro - YOLO Model Collection
 
 [繁體中文](README.md) | English
 
 ## User Guide
 
-Supported Version
-- Recommended environment: Windows with Python 3.11
-- Tested with PyTorch 2.14 and TorchVision 0.29 on CPU
-- Create a virtual environment and install ultralytics_pro from the project directory
+Supported versions and installation
+- We recommend Windows and Python 3.11.
+- We tested the models on CPU with PyTorch 2.14 and TorchVision 0.29.
+- From the project directory, create a virtual environment and install ultralytics_pro.
   ```powershell
   py -3.11 -m venv .venv
   .\.venv\Scripts\python.exe -m pip install -e .
   ```
-- To install only the dependencies when working from the source directory, use
+- If you already work from the source directory and only need the dependencies, run the following command.
   ```powershell
   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
   ```
 
-This project brings together YOLO model configurations and custom modules. You can change the backbone, neck or head and compare the resulting models on your own dataset.
+This project collects model configurations and custom modules for multiple YOLO versions. Swap the backbone, neck or head to train different architectures and compare them on your own dataset.
 
 > [!IMPORTANT]
-> Important Notes
-> - This project and the official package share the `ultralytics` import name. Install them in separate environments. For GPU training, install CUDA-compatible PyTorch and TorchVision builds first.
-> - YAML files define the model architecture. Load trained weights for predictions. The applications below are suggestions. Compare speed and accuracy using the same dataset, image size and hardware.
+> Important notes
+> - Both this project and the official package use the `ultralytics` import name. Install them in separate virtual environments. For GPU training, install PyTorch and TorchVision builds compatible with your CUDA version first.
+> - A YAML file defines the model architecture. Load trained weights to make predictions. Use the examples in the tables to choose candidates, then compare accuracy and speed on the same dataset, at the same image size and on the same hardware.
 
 > [!TIP]
-> ## Usage with YOLO_tools
-> Use the [YOLO_tools](https://github.com/Chriz122/YOLO_tools) toolbox for training, annotation processing and evaluation.
+> ## Using YOLO_tools
+> The [YOLO_tools](https://github.com/Chriz122/YOLO_tools) toolbox supports training, annotation processing and evaluation.
 
-### Model Usage Example
-
-The following example trains a YOLO11 object detector. Replace `data.yaml` with your dataset configuration and run the script from the project directory.
-
-```python
-from ultralytics import YOLO
-
-if __name__ == "__main__":
-    model = YOLO("ultralytics/cfg/models/11/Detect/yolo11.yaml")
-    model.train(data="data.yaml", epochs=10, imgsz=640, batch=2, workers=0, device="cpu")
-```
-
-### Model Categories
-
-The catalog contains 1,767 YAML files, including 95 configurations from ultralytics_ultra. Choose the task according to your labels. For example, use Classify to grade a part as defective or acceptable and Detect to locate individual defects.
-
-| Folder | Model Count | Model Example | Annotations | Strengths & Application Scenarios |
-|---|---:|---|---|---|
-| Classify | 50 | `yolo11-cls.yaml` | One folder per class | Product grading, image classification |
-| Detect | 718 | `yolo11.yaml` | Class, center, width and height | Inventory, traffic counts, defect localization |
-| OBB | 283 | `yolo11-obb.yaml` | Class and four oriented box corners | Aerial ship detection, rotated parts |
-| Pose | 372 | `yolo11-pose.yaml` | Boxes and ordered keypoints | Motion analysis, part alignment |
-| Segment | 344 | `yolo11-seg.yaml` | A polygon for each instance | Defect area measurement, separating adjacent objects |
-
-> [!TIP]
-> - For duplicate names, specify the full path. For example, `26/Detect/yolo26.yaml` is the Pro version and `26/Detect/upstream/yolo26.yaml` preserves the upstream version.
-> - For small objects, compare recall with and without the P2 feature level. For CPU deployment, time preprocessing, inference and postprocessing together at batch size 1.
-> - Check `kpt_shape` and `flip_idx` for custom skeletons. For open-vocabulary detection, use the text encoder and weights supported by YOLO-World or YOLOE.
-
-### Model Testing
-
-Run these commands from the project directory. The first tests YOLO11 and the second writes results for the entire catalog to `models.jsonl`.
-
-```powershell
-.\.venv\Scripts\python.exe -m tools.check_models '11/**/*.yaml' --predict
-.\.venv\Scripts\python.exe -m tools.check_models --predict --report models.jsonl
-```
-
-- The Windows CPU check builds each default-scale model and checks its task, forward output and `predict()` result using one synthetic 256 × 256 image, with exceptions for fixed input sizes. Other scales, full training, accuracy and export require separate testing.
-- Fixed-size GCViT, RandFormer, StripMLPNet and TransNeXt configurations use 224 × 224 inputs. RGBIR requires aligned RGB and three-channel infrared images stacked as `[B, 6, H, W]` and a custom training loader.
-- Two ResNet18 classifiers and two ConvNeXt RTMO configurations use TorchVision `DEFAULT` weights. Allow the initial download or prepare a local cache.
-- Some experiments use [local adapters](ultralytics/nn/modules/catalog.py). FloraNet uses FocalNet Tiny SRF, AirNet uses a simplified RestorationStem and EfficientViM uses M4. DSAN and GSPN include local alternatives. Check layer names and shapes before loading older weights.
-- Pro excludes CUDA-dependent MambaVision and DefMamba configurations from ultralytics_ultra and variants without matching modules or task support. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for sources and licenses.
-
-## Model Introduction
+## Model Guide
 
 ### YOLOv3 Series
-| Model Name | Improved Module / Architecture (Summary) | Improvements over Original YOLO | Strengths & Application Scenarios |
+| Model Name | Module or Architecture Change | Improvements over the Original YOLO | Typical Applications |
 | --------------------------------------------------------------------- | -----------------------------------------------------------: | ---------------------------------------------- | --------------------- |
 | `yolov3.yaml` | Standard YOLOv3 | Standard YOLOv3 | General object detection |
-| `yolov3-spp.yaml` | Add SPP (Spatial Pyramid Pooling) layer to backbone/neck | Larger receptive field, improved multi-scale feature fusion and small object performance | Complex scenes with multi-scale, small object detection |
-| `yolov3-tiny.yaml` | Simplified backbone and head (tiny structure) | Faster inference, fewer parameters, lower accuracy | Embedded/real-time inference with limited resources |
-| `yolov3-rtdetr.yaml` | RT-DETR head | Detection head replaced with `RTDETRDecoder` for more stable localization and classification | Real-time performance with high accuracy |
-| `yolov3-spp-rtdetr.yaml` | Both SPP and RT-DETR head | Multi-scale fusion + improved decoding, helps with Small objects and boundary accuracy | Small objects + high localization demand |
-| `yolov3-tiny-rtdetr.yaml` | tiny + RT-DETR head | Attempts to improve localization/classification quality in extremely lightweight models | Ultra-low resource scenarios needing better accuracy |
+| `yolov3-spp.yaml` | Spatial pyramid pooling (SPP) in the head | Expands the receptive field and fuses features across scales to improve small-object detection | Small objects in complex scenes with a wide range of object sizes |
+| `yolov3-tiny.yaml` | Simplified backbone and head (tiny structure) | Uses fewer parameters for faster inference at the cost of accuracy | Real-time inference on resource-constrained embedded devices |
+| `yolov3-rtdetr.yaml` | RT-DETR head | Replaces the detection head with `RTDETRDecoder` for more stable localization and classification | Real-time detection with high accuracy requirements |
+| `yolov3-spp-rtdetr.yaml` | Both SPP and RT-DETR head | Combines multi-scale fusion with improved decoding to locate small objects and refine box boundaries | Small objects that require precise localization |
+| `yolov3-tiny-rtdetr.yaml` | tiny + RT-DETR head | Targets better localization and classification in a very small model | Improving accuracy on devices with tight resource limits |
 
 ### YOLOv4 Series
-| Model Name | Improved Module / Architecture (Summary) | Improvements over Original YOLO | Strengths & Application Scenarios |
+| Model Name | Module or Architecture Change | Improvements over the Original YOLO | Typical Applications |
 | --------------------------------------------------------------------------- | --------------------------------------------: | ---------------------------- | ------------------- |
-| `yolov4-p5.yaml` / `yolov4-p6.yaml` / `yolov4-p7.yaml` | Adjust output levels (P5/P6/P7 correspond to different pyramid layers) | Supports larger/smaller scale detection needs (P7 is better for large scale) | General object detection, specialized for small/medium/large objects |
-| `yolov4-csp-rtdetr.yaml` | CSP + RT-DETR head | Combines CSP efficiency with RT-DETR-like decoding | Real-time performance with high accuracy |
-| `yolov4-csp.yaml` | CSPDarknet (Scaling Cross Stage Partial Network) backbone/head | Reduces redundant computation, improves parameter efficiency and training stability | Large model training efficiency and inference balance |
-| `yolov4-mish-rtdetr.yaml` | Mish activation + RT-DETR head | Improved accuracy and better decoding/localization | Real-time performance with high accuracy |
-| `yolov4-mish.yaml` | Uses Mish activation (smoother than ReLU/Leaky ReLU) | Smoother gradients and better feature expression, common in high-accuracy models | Accuracy-priority scenarios (higher computation acceptable) |
+| `yolov4-p5.yaml` / `yolov4-p6.yaml` / `yolov4-p7.yaml` | Feature pyramid output levels (P5/P6/P7 correspond to different pyramid layers) | Adapts detection to object size, with P7 suited to larger objects | General detection with variants for small, medium and large objects |
+| `yolov4-csp-rtdetr.yaml` | CSP + RT-DETR head | Combines CSP efficiency with RT-DETR-like decoding | Real-time detection with high accuracy requirements |
+| `yolov4-csp.yaml` | CSPDarknet (Scaling Cross Stage Partial Network) backbone/head | Reduces redundant computation to use parameters more efficiently and stabilize training | Balancing training and inference efficiency for large models |
+| `yolov4-mish-rtdetr.yaml` | Mish activation + RT-DETR head | Improves accuracy, decoding and localization | Real-time detection with high accuracy requirements |
+| `yolov4-mish.yaml` | Uses Mish activation (smoother than ReLU/Leaky ReLU) | Smooths gradients and improves feature representation in models that prioritize accuracy | Accuracy-sensitive applications with a larger compute budget |
 
 ### YOLOv5 Series
-| Model Name | Improved Module / Architecture (Summary) | Improvements over Original YOLO | Strengths & Application Scenarios |
+| Model Name | Module or Architecture Change | Improvements over the Original YOLO | Typical Applications |
 | ----------------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------- | ------------------------------------ |
 | `yolov5.yaml` | Standard YOLOv5 | Standard YOLOv5 | General object detection |
-| `yolov5-p6.yaml` / `yolov5-p7.yaml` / `yolov5-old-p6.yaml` / `yolov5-old.yaml` / `yolov5-p2.yaml` / `yolov5-p34.yaml` | Adjust output levels (corresponding to different pyramid layers) | Supports larger/smaller scale detection needs (P7 is better for large scale) | General object detection, specialized for small/medium/large objects |
-| `yolov5-PPLCNet.yaml` | PPLCNet (PaddlePaddle Lightweight Network) backbone | Lightweight PPLCNet feature extraction | Mobile/edge deployment |
-| `yolov5-AIFI.yaml` | AIFI (Attention-based Intrascale Feature Interaction) backbone | Attention-guided feature extraction | Complex backgrounds or scenarios requiring fine features |
-| `yolov5-AKConv.yaml` | AKConv (Adaptive Kernel Convolution) | Replaces standard convolution, improves adaptability to objects of different sizes and shapes | Small objects or irregularly shaped objects |
-| `yolov5-BoT3.yaml` | BoT3 (Bottleneck Transformer) | Combines Multi-Head Self-Attention (MHSA) in C3 module | Scenarios requiring global context capture |
-| `yolov5-CAConv.yaml` | CAConv (Coordinate Attention Convolution) | Integrates coordinate attention, strengthens spatial position and channel relationships | Fine localization, complex background scenarios |
-| `yolov5-CARAFE.yaml` | CARAFE (Content-Aware ReAssembly of FEatures) | Uses CARAFE module for upsampling, better recovery of detailed features | Small objects / edge refinement scenarios |
-| `yolov5-CCFM.yaml` | CCFM (Cross-Channel Feature Fusion Module) | Improves multi-channel cross-layer fusion, enhances representation quality | Complex backgrounds, multi-object scenarios |
-| `yolov5-CNeB-neck.yaml` | CNeB-neck (Cross-Stage Network Block Neck) | Adjusts Neck structure to improve feature fusion or lightweighting | Scenarios seeking balance between efficiency and accuracy |
-| `yolov5-CoordAtt.yaml` | CoordAtt (Coordinate Attention) | Adds coordinate attention to C3 module, captures direction and position-sensitive information | Small objects, scenarios where positional information is important |
-| `yolov5-CPCA.yaml` | CPCA (Channel and Position Cross Attention) | Enhances interaction between channel and position attention | Accuracy improvement in complex scenarios |
-| `yolov5-CrissCrossAttention.yaml` | Criss-Cross Attention | Enhances spatial attention mechanism | Tasks requiring strong attention mechanisms |
-| `yolov5-D-LKAAttention.yaml` | D-LKA (Deformable Large Kernel Attention) | Combines large receptive field and deformable attention, improves performance for distant and irregular objects | Distant/irregular object detection |
-| `yolov5-DAttention.yaml` | DAttention (Dynamic Attention Module) backbone | Dynamically allocates attention weights, improves robustness to noise | Scenarios with heavy background interference |
-| `yolov5-DCNv2.yaml` | DCNv2 (Deformable Convolution v2) | Uses learnable deformable sampling positions, improves adaptability to object shapes | Non-rigid / deformable object detection |
-| `yolov5-deconv.yaml` | Deconv (Deconvolution Upsampling) neck | Uses deconvolution instead of `nn.Upsample`, learnable upsampling parameters | Scenarios requiring fine feature recovery |
-| `yolov5-Dyample.yaml` | Dyample (Dynamic Sampling) | Dynamically extracts local features, improves representation ability | Structurally complex objects |
-| `yolov5-ECAAttention.yaml` | ECA (Efficient Channel Attention) | Adds lightweight channel attention in C3 module, improves performance at low cost | Lightweight scenarios seeking accuracy improvement |
-| `yolov5-EffectiveSE.yaml` | EffectiveSE (Improved SE Attention) | Adds to C3 module, strengthens channel reweighting, low computation cost | General accuracy improvement |
-| `yolov5-GAMAttention.yaml` | GAMAttention (Global Attention Module) backbone | Enhances global attention mechanism | Tasks requiring strong attention mechanisms |
-| `yolov5-goldyolo.yaml` | goldyolo (Integrated Optimization Design) | Integrates multiple improvement strategies, improves AP and speed ratio | Scenarios seeking overall performance improvement |
-| `yolov5-hornet-backbone.yaml` / `yolov5-hornet-neck.yaml` | Hornet (Recursive Gated Convolution) backbone | Uses HorNet blocks for backbone or neck, improves efficiency and performance | High-accuracy tasks |
-| `yolov5-ihp.yaml` | IHP (Independent Hierarchy Pyramid) Neck | Replaces FPN/PAN with IHP architecture, reduces feature fusion conflicts and improves multi-scale efficiency | Real-time detection and lightweight tasks |
-| `yolov5-l-mobilenetv3s.yaml` / `yolov5-Lite-*` | MobileNet / Lite series backbone/variant | Ultra-lightweight, low-compute deployment | Mobile/edge deployment |
+| `yolov5-p6.yaml` / `yolov5-p7.yaml` / `yolov5-old-p6.yaml` / `yolov5-old.yaml` / `yolov5-p2.yaml` / `yolov5-p34.yaml` | Feature pyramid output levels (corresponding to different pyramid layers) | Adapts detection to object size, with P7 suited to larger objects | General detection with variants for small, medium and large objects |
+| `yolov5-PPLCNet.yaml` | PPLCNet (PaddlePaddle Lightweight Network) backbone | Lightweight PPLCNet feature extraction | Mobile and edge deployment |
+| `yolov5-AIFI.yaml` | AIFI (Attention-based Intrascale Feature Interaction) backbone | Attention-guided feature extraction | Cluttered backgrounds or objects with fine details |
+| `yolov5-AKConv.yaml` | AKConv (Adaptive Kernel Convolution) | Replaces standard convolutions to adapt to different object shapes and sizes | Small or irregularly shaped objects |
+| `yolov5-BoT3.yaml` | BoT3 (Bottleneck Transformer) | Adds multi-head self-attention (MHSA) to the C3 block | Scenes where the surrounding context matters |
+| `yolov5-CAConv.yaml` | CAConv (Coordinate Attention Convolution) | Uses coordinate attention to connect spatial positions with channel features | Precise localization against complex backgrounds |
+| `yolov5-CARAFE.yaml` | CARAFE (Content-Aware ReAssembly of FEatures) | Uses CARAFE upsampling to recover fine details | Small objects and boundary refinement |
+| `yolov5-CCFM.yaml` | CCFM (Cross-Channel Feature Fusion Module) | Combines information across channels and layers to produce richer features | Multiple objects against cluttered backgrounds |
+| `yolov5-CNeB-neck.yaml` | CNeB-neck (Cross-Stage Network Block Neck) | Changes the neck to improve feature fusion or reduce computation | Balancing accuracy and efficiency |
+| `yolov5-CoordAtt.yaml` | CoordAtt (Coordinate Attention) | Adds coordinate attention to C3 to capture direction and position | Small objects and tasks that depend on precise location |
+| `yolov5-CPCA.yaml` | CPCA (Channel and Position Cross Attention) | Improves interaction between channel attention and positional attention | Improving accuracy in complex scenes |
+| `yolov5-CrissCrossAttention.yaml` | Criss-Cross Attention | Strengthens spatial attention | Tasks that rely heavily on attention |
+| `yolov5-D-LKAAttention.yaml` | D-LKA (Deformable Large Kernel Attention) | Combines a large receptive field with deformable attention for distant and irregularly shaped objects | Distant or irregularly shaped objects |
+| `yolov5-DAttention.yaml` | DAttention (Dynamic Attention Module) backbone | Adjusts attention weights dynamically to reduce sensitivity to noise | Scenes with distracting backgrounds |
+| `yolov5-DCNv2.yaml` | DCNv2 (Deformable Convolution v2) | Learns sampling positions that adapt to object shapes | Nonrigid or deformable objects |
+| `yolov5-deconv.yaml` | Deconv (Deconvolution Upsampling) neck | Replaces `nn.Upsample` with a transposed convolution that learns how to upsample | Recovering fine details |
+| `yolov5-Dyample.yaml` | Dyample (Dynamic Sampling) | Extracts local features adaptively for richer representations | Objects with complex structures |
+| `yolov5-ECAAttention.yaml` | ECA (Efficient Channel Attention) | Adds lightweight channel attention to C3 at little extra cost | High-accuracy detection with lightweight models |
+| `yolov5-EffectiveSE.yaml` | EffectiveSE (Improved SE Attention) | Reweights channels within C3 with little additional computation | Improving overall detection accuracy |
+| `yolov5-GAMAttention.yaml` | GAMAttention (Global Attention Module) backbone | Strengthens global attention | Tasks that rely heavily on attention |
+| `yolov5-goldyolo.yaml` | Gold-YOLO (combined optimizations) | Combines several optimizations to improve the balance between average precision and speed | Improving overall model performance |
+| `yolov5-hornet-backbone.yaml` / `yolov5-hornet-neck.yaml` | HorNet backbone with recursive gated convolutions | Uses `HorNet` blocks in the backbone or neck to improve efficiency and performance | Tasks that require high accuracy |
+| `yolov5-ihp.yaml` | IHP (Independent Hierarchy Pyramid) Neck | Replaces FPN/PAN with IHP to reduce conflicts when combining features across scales | Real-time detection and lightweight applications |
+| `yolov5-l-mobilenetv3s.yaml` / `yolov5-Lite-*` | MobileNet / Lite series backbone/variant | Keeps computation low for deployment on limited hardware | Mobile and edge deployment |
 | `yolov5-LeakyReLU.yaml` / `yolov5-LeakyReLU-pose.yaml` / `yolov5-LeakyReLU-seg.yaml` | LeakyReLU | Compare activation functions with detection, pose or segmentation heads | Defect locations, landmarks and contours |
-| `yolov5-mobile3s.yaml` / `yolov5-mobilev3l.yaml` | MobileNetv3 backbone/variant | Ultra-lightweight, low-compute deployment | Mobile/edge deployment |
-| `yolov5-mobileone-backbone.yaml` / `yolov5-MobileOne-Lite-g.yaml` / `yolov5-MobileOne.yaml` | MobileOne series backbone/variant | Ultra-lightweight, low-compute deployment | Mobile/edge deployment |
-| `yolov5-ODConvNext.yaml` | ODConvNext (Dynamic Convolution Next) | Introduces `ODConv`, a dynamic convolution with multi-dimensional learning | Complex feature demand scenarios |
-| `yolov5-RepVGG.yaml` / `yolov5-RepVGG-A1-backbone.yaml` | RepVGG (Re-parameterized VGG) | Multi-branch during training, merged into single convolution for inference, balances accuracy and speed | Scenarios requiring both training accuracy and inference efficiency |
-| `yolov5-rtdetr.yaml` | RT-DETR head | Detection head replaced with `RTDETRDecoder` for more stable localization and classification | Real-time performance with high accuracy |
-| `yolov5-scal-zoom.yaml` | scale/zoom augmentation or multi-scale strategy | More robust to different scales | Multi-scale dataset adaptation |
-| `yolov5-SEAttention.yaml` | SEAttention (Squeeze-and-Excitation Attention) backbone | Enhances SE attention mechanism | Tasks requiring strong attention mechanisms |
+| `yolov5-mobile3s.yaml` / `yolov5-mobilev3l.yaml` | MobileNetv3 backbone/variant | Keeps computation low for deployment on limited hardware | Mobile and edge deployment |
+| `yolov5-mobileone-backbone.yaml` / `yolov5-MobileOne-Lite-g.yaml` / `yolov5-MobileOne.yaml` | MobileOne series backbone/variant | Keeps computation low for deployment on limited hardware | Mobile and edge deployment |
+| `yolov5-ODConvNext.yaml` | ODConvNext (Dynamic Convolution Next) | Introduces `ODConv`, a dynamic convolution that learns across multiple dimensions | Tasks that require complex feature representations |
+| `yolov5-RepVGG.yaml` / `yolov5-RepVGG-A1-backbone.yaml` | RepVGG (Re-parameterized VGG) | Trains multiple branches and fuses them into a single convolution for efficient inference | Balancing training accuracy and inference efficiency |
+| `yolov5-rtdetr.yaml` | RT-DETR head | Replaces the detection head with `RTDETRDecoder` for more stable localization and classification | Real-time detection with high accuracy requirements |
+| `yolov5-scal-zoom.yaml` | scale/zoom augmentation or multi-scale strategy | Improves robustness to changes in object size | Datasets with objects at different scales |
+| `yolov5-SEAttention.yaml` | SEAttention (Squeeze-and-Excitation Attention) backbone | Strengthens squeeze-and-excitation attention | Tasks that rely heavily on attention |
 | `yolov5-SegNextAttention.yaml` | SegNeXt spatial attention | Combine multi-scale spatial features in the detector | Small objects in cluttered scenes |
-| `yolov5-ShuffleAttention.yaml` / `yolov5-Shufflenetv2.yaml` | ShuffleNetV2 / ShuffleAttention backbone | Enhances channel and spatial attention mechanism | Tasks requiring strong attention mechanisms |
-| `yolov5-SimSPPF.yaml` | SimSPPF (Simple SPPF) backbone | Simplified SPPF module | Tasks requiring efficient feature extraction |
-| `yolov5-SKAttention.yaml` | SKAttention (Selective Kernel Attention) backbone | Enhances selective kernel attention mechanism | Scenarios with significant multi-scale/shape variation |
-| `yolov5-sn2.yaml` | SN² Architecture | Enhances multi-scale feature fusion and efficient convolution design, improves small object and complex scene performance | Complex backgrounds / Multi-object scenarios / Multi-scale targets / Small objects |
-| `yolov5-SPPCSPC.yaml` | SPPCSPC (SPP + CSP variant) backbone | Combines SPP and CSP, enhances multi-scale pooling and feature representation | Small object and representation stability improvement |
-| `yolov5-transformer.yaml` | Transformer module | Adds `TransformerBlock` at the end of backbone, improves global context modeling | Long-range dependency or complex scenarios |
-| `yolov5-TripletAttention.yaml` | TripletAttention backbone | Enhances triplet attention mechanism | Tasks requiring strong attention mechanisms |
-| `yolov5-VanillaNet.yaml` | VanillaNet (Minimalist Network) | Uses `VanillaNet` as backbone, pursues the simplest architecture | Scenarios requiring easy deployment/debugging |
+| `yolov5-ShuffleAttention.yaml` / `yolov5-Shufflenetv2.yaml` | ShuffleNetV2 / ShuffleAttention backbone | Strengthens both channel and spatial attention | Tasks that rely heavily on attention |
+| `yolov5-SimSPPF.yaml` | SimSPPF (Simple SPPF) backbone | Simplified SPPF module | Efficient feature extraction |
+| `yolov5-SKAttention.yaml` | SKAttention (Selective Kernel Attention) backbone | Improves selective kernel attention | Objects that vary widely in size and shape |
+| `yolov5-sn2.yaml` | SN² architecture | Combines multi-scale feature fusion with efficient convolutions to detect small objects in complex scenes | Small objects in crowded scenes with varying scales and complex backgrounds |
+| `yolov5-SPPCSPC.yaml` | SPPCSPC (SPP + CSP variant) backbone | Combines SPP and CSP to pool and represent features at multiple scales | Small-object detection and stable feature representations |
+| `yolov5-transformer.yaml` | Transformer module | Adds a `TransformerBlock` at the end of the backbone to capture global context | Long-range dependencies and complex scenes |
+| `yolov5-TripletAttention.yaml` | TripletAttention backbone | Enhances triplet attention mechanism | Tasks that rely heavily on attention |
+| `yolov5-VanillaNet.yaml` | VanillaNet (Minimalist Network) | Uses `VanillaNet` to simplify the backbone | Models that need to be easy to deploy and debug |
 
 ### YOLOv6 Series
-| Model Name | Improved Module / Architecture (Summary) | Improvements over Original YOLO | Strengths & Application Scenarios |
+| Model Name | Module or Architecture Change | Improvements over the Original YOLO | Typical Applications |
 | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------ |
 | `yolov6.yaml` | Standard YOLOv6 | Standard YOLOv6 | General object detection |
-| `yolov6-3.0-p2.yaml` / `yolov6-3.0-p34.yaml` / `yolov6-3.0-p6.yaml` / `yolov6-3.0-p7.yaml` | Adjust output levels (P2/P34/P6/P7 correspond to different pyramid layers) | Supports larger/smaller scale detection needs (P7 is better for large scale) | General object detection, specialized for small/medium/large objects |
-| `yolov6-3.0-rtdetr.yaml` / `yolov6-4.0-rtdetr.yaml` | RT-DETR head | Detection head replaced with `RTDETRDecoder` for more stable localization and classification | Real-time performance with high accuracy |
-| `yolov6-4.0-CPCA.yaml` | CPCA (Channel and Position Cross Attention) | Enhances interaction between channel and position attention | Accuracy improvement in complex scenarios |
-| `yolov6-4.0-CrissCrossAttention.yaml` | Criss-Cross Attention | Enhances spatial attention mechanism | Tasks requiring strong attention mechanisms |
-| `yolov6-4.0-D-LKAAttention.yaml` | D-LKA (Deformable Large Kernel Attention) | Combines large receptive field and deformable attention, improves performance for distant and irregular objects | Distant/irregular object detection |
-| `yolov6-4.0-DAttention.yaml` | DAttention (Dynamic Attention Module) backbone | Dynamically allocates attention weights, improves robustness to noise | Scenarios with heavy background interference |
-| `yolov6-4.0-GAMAttention.yaml` | GAMAttention (Global Attention Module) backbone | Enhances global attention mechanism | Tasks requiring strong attention mechanisms |
-| `yolov6-4.0-SEAttention.yaml` | SEAttention (Squeeze-and-Excitation Attention) backbone | Enhances SE attention mechanism | Tasks requiring strong attention mechanisms |
-| `yolov6-4.0-SegNextAttention-obb.yaml` | SegNeXt Attention + Rotated Box (OBB) | Combines SegNeXt attention and rotated box prediction, improves rotated object detection performance | Rotated object detection (e.g., remote sensing images) |
-| `yolov6-4.0-ShuffleAttention-obb.yaml` | ShuffleAttention backbone + Rotated Box (OBB) | Enhances channel and spatial attention mechanism | Tasks requiring strong attention mechanisms |
-| `yolov6-4.0-SKAttention-obb.yaml` | SKAttention + Rotated Box (OBB) | Multi-scale kernel attention combined with rotated box prediction | Multi-scale rotated object detection |
-| `yolov6-4.0-TripletAttention-obb.yaml` | TripletAttention backbone + Rotated Box (OBB) | Enhances triplet attention mechanism | Tasks requiring strong attention mechanisms |
+| `yolov6-3.0-p2.yaml` / `yolov6-3.0-p34.yaml` / `yolov6-3.0-p6.yaml` / `yolov6-3.0-p7.yaml` | Feature pyramid output levels (P2/P34/P6/P7 correspond to different pyramid layers) | Adapts detection to object size, with P7 suited to larger objects | General detection with variants for small, medium and large objects |
+| `yolov6-3.0-rtdetr.yaml` / `yolov6-4.0-rtdetr.yaml` | RT-DETR head | Replaces the detection head with `RTDETRDecoder` for more stable localization and classification | Real-time detection with high accuracy requirements |
+| `yolov6-4.0-CPCA.yaml` | CPCA (Channel and Position Cross Attention) | Improves interaction between channel attention and positional attention | Improving accuracy in complex scenes |
+| `yolov6-4.0-CrissCrossAttention.yaml` | Criss-Cross Attention | Strengthens spatial attention | Tasks that rely heavily on attention |
+| `yolov6-4.0-D-LKAAttention.yaml` | D-LKA (Deformable Large Kernel Attention) | Combines a large receptive field with deformable attention for distant and irregularly shaped objects | Distant or irregularly shaped objects |
+| `yolov6-4.0-DAttention.yaml` | DAttention (Dynamic Attention Module) backbone | Adjusts attention weights dynamically to reduce sensitivity to noise | Scenes with distracting backgrounds |
+| `yolov6-4.0-GAMAttention.yaml` | GAMAttention (Global Attention Module) backbone | Strengthens global attention | Tasks that rely heavily on attention |
+| `yolov6-4.0-SEAttention.yaml` | SEAttention (Squeeze-and-Excitation Attention) backbone | Strengthens squeeze-and-excitation attention | Tasks that rely heavily on attention |
+| `yolov6-4.0-SegNextAttention-obb.yaml` | SegNeXt Attention + Rotated Box (OBB) | Combines SegNeXt attention with oriented bounding box prediction to detect rotated objects | Rotated objects in remote sensing imagery |
+| `yolov6-4.0-ShuffleAttention-obb.yaml` | ShuffleAttention backbone + Rotated Box (OBB) | Strengthens both channel and spatial attention | Tasks that rely heavily on attention |
+| `yolov6-4.0-SKAttention-obb.yaml` | SKAttention + Rotated Box (OBB) | Multi-scale kernel attention combined with rotated box prediction | Rotated objects at multiple scales |
+| `yolov6-4.0-TripletAttention-obb.yaml` | TripletAttention backbone + Rotated Box (OBB) | Enhances triplet attention mechanism | Tasks that rely heavily on attention |
 
 ### YOLOv7 Series
-| Model Name | Improved Module / Architecture (Summary) | Improvements over Original YOLO | Strengths & Application Scenarios |
+| Model Name | Module or Architecture Change | Improvements over the Original YOLO | Typical Applications |
 | ----------------------------------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------ |
-| `yolov7.yaml` / `yolov7-x.yaml` / `yolov7-w6.yaml` /  `yolov7-tiny.yaml` / `yolov7-tiny-silu.yaml` / `yolov7-e6e.yaml` / `yolov7-e6.yaml` / `yolov7-d6.yaml` | Standard YOLOv7 | Standard YOLOv7 | General object detection, specialized for small/medium/large objects |
-| `yolov7-af-i.yaml` | AF-I (Lightweight Module) | Fewer parameters while maintaining representation capability | Mobile/edge deployment |
-| `yolov7-af.yaml` | AF (Lightweight Module) | Fewer parameters while maintaining representation capability | Mobile/edge deployment |
-| `yolov7-C3C2-CPCA.yaml` / `yolov7-C3C2-CPCA-u6.yaml` | C3C2 Module (C3 variant, cross-stage design) | Improves feature flow/fusion efficiency and representation capability | Medium-sized models / accuracy improvement scenarios |
-| `yolov7-C3C2-CrissCrossAttention.yaml` / `yolov7-C3C2-CrissCrossAttention-u6.yaml` | Integrates Criss-Cross Attention in C3C2 architecture | Enhances spatial attention mechanism | Tasks requiring strong attention mechanisms |
-| `yolov7-C3C2-GAMAttention.yaml` / `yolov7-C3C2-GAMAttention-u6.yaml` | Integrates GAMAttention (Global Attention Module) backbone in C3C2 architecture | Enhances global attention mechanism | Tasks requiring strong attention mechanisms |
-| `yolov7-C3C2-RepVGG.yaml` / `yolov7-C3C2-RepVGG-u6.yaml` | Integrates RepVGG (Re-parameterized VGG) module in C3C2 architecture | Multi-branch during training, merged into single convolution for inference, balances accuracy and speed | Scenarios requiring both training accuracy and inference efficiency |
-| `yolov7-C3C2-ResNet.yaml` / `yolov7-C3C2-ResNet-u6.yaml` | Integrates ResNet module in C3C2 architecture | Selects attention enhancement details based on task | Targeted task optimization (e.g., Small objects / complex backgrounds) |
+| `yolov7.yaml` / `yolov7-x.yaml` / `yolov7-w6.yaml` /  `yolov7-tiny.yaml` / `yolov7-tiny-silu.yaml` / `yolov7-e6e.yaml` / `yolov7-e6.yaml` / `yolov7-d6.yaml` | Standard YOLOv7 | Standard YOLOv7 | General detection with variants for small, medium and large objects |
+| `yolov7-af-i.yaml` | AF-I (Lightweight Module) | Reduces the parameter count while retaining the ability to represent complex features | Mobile and edge deployment |
+| `yolov7-af.yaml` | AF (Lightweight Module) | Reduces the parameter count while retaining the ability to represent complex features | Mobile and edge deployment |
+| `yolov7-C3C2-CPCA.yaml` / `yolov7-C3C2-CPCA-u6.yaml` | C3C2 Module (C3 variant, cross-stage design) | Improves how features flow through the network and combine across layers | Improving accuracy in medium-sized models |
+| `yolov7-C3C2-CrissCrossAttention.yaml` / `yolov7-C3C2-CrissCrossAttention-u6.yaml` | Integrates Criss-Cross Attention in C3C2 architecture | Strengthens spatial attention | Tasks that rely heavily on attention |
+| `yolov7-C3C2-GAMAttention.yaml` / `yolov7-C3C2-GAMAttention-u6.yaml` | Integrates GAMAttention (Global Attention Module) backbone in C3C2 architecture | Strengthens global attention | Tasks that rely heavily on attention |
+| `yolov7-C3C2-RepVGG.yaml` / `yolov7-C3C2-RepVGG-u6.yaml` | Integrates RepVGG (Re-parameterized VGG) module in C3C2 architecture | Trains multiple branches and fuses them into a single convolution for efficient inference | Balancing training accuracy and inference efficiency |
+| `yolov7-C3C2-ResNet.yaml` / `yolov7-C3C2-ResNet-u6.yaml` | Integrates ResNet module in C3C2 architecture | Tailors attention to the task | Task-specific tuning for small objects or complex backgrounds |
 | `yolov7-C3C2-SegNextAttention.yaml` / `yolov7-C3C2-SegNextAttention-u6.yaml` | SegNeXt spatial attention | Combine multi-scale spatial features in the detector | Small objects in cluttered scenes |
-| `yolov7-C3C2.yaml` / `yolov7-C3C2-u6.yaml` | C3C2 Module (C3 variant, cross-stage design) | Improves feature flow/fusion efficiency and representation capability | Medium-sized models / accuracy improvement scenarios |
-| `yolov7-DCNv2.yaml` / `yolov7-DCNv2-u6.yaml` | DCNv2 (Deformable Convolution v2) | Uses learnable deformable sampling positions, improves adaptability to object shapes | Non-rigid / deformable object detection |
-| `yolov7-goldyolo.yaml` / `yolov7-goldyolo-u6.yaml` / `yolov7-goldyolo-simple.yaml` | goldyolo (Integrated Optimization Design) | Collection of multiple improvement strategies, improves AP and speed ratio | Scenarios seeking overall performance improvement |
-| `yolov7-MobileOne.yaml` / `yolov7-MobileOne-u6.yaml` / `yolov7-tiny-MobileOne.yaml` | MobileOne lightweight backbone | Inference speed optimization, suitable for mobile/embedded | Edge devices / mobile |
-| `yolov7-RepNCSPELAN.yaml` / `yolov7-RepNCSPELAN-u6.yaml` | RepNCSPELAN (Composite Module) backbone | Combines Rep design with NCSPELAN-like optimization | Balances training representation and inference efficiency |
-| `yolov7-rtdetr.yaml` / `yolov7-rtdetr-u6.yaml` | RT-DETR head | Replaces detection head with `RTDETRDecoder`, pursuing more stable localization and classification | Requires high accuracy while providing real-time performance |
-| `yolov7-simple.yaml` | Simplified YOLOv7 | Reduces parameters and computation, improves speed | Scenarios requiring ultra-fast inference |
-| `yolov7-tiny-AKConv.yaml` | AKConv (Adaptive Kernel Convolution) | Replaces standard convolution, improves adaptability to objects of different sizes and shapes | Small objects or irregularly shaped objects |
-| `yolov7-tiny-goldyolo-simple.yaml` | goldyolo (Integrated Optimization Design) | Collection of multiple improvement strategies, improves AP and speed ratio | Scenarios seeking overall performance improvement |
-| `yolov7-tiny-goldyolo.yaml` | goldyolo (Integrated Optimization Design) | Collection of multiple improvement strategies, improves AP and speed ratio | Scenarios seeking overall performance improvement |
-| `yolov7-tiny-MobileNetv3.yaml` | MobileNetv3 lightweight backbone | Lightweight design, suitable for mobile/embedded | Edge devices / mobile |
-| `yolov7-tiny-PPLCNet.yaml` | PPLCNet (PaddlePaddle Lightweight Network) backbone | Lightweight PPLCNet feature extraction | Mobile/edge deployment |
-| `yolov7-tiny-RepNCSPELAN.yaml` | RepNCSPELAN (Composite Module) backbone | Combines Rep design with NCSPELAN-like optimization | Balances training representation and inference efficiency |
-| `yolov7-tiny-rtdetr.yaml` | RT-DETR head | Replaces detection head with `RTDETRDecoder`, pursuing more stable localization and classification | Requires high accuracy while providing real-time performance |
-| `yolov7-tiny-simple.yaml` | Simplified YOLOv7-tiny | Reduces parameters and computation, improves speed | Scenarios requiring ultra-fast inference |
-| `yolov7-tiny-sn2.yaml` | SN² Architecture | Enhances multi-scale feature fusion and efficient convolution design, improves small object and complex scene performance | Complex backgrounds / Multi-object scenarios / Multi-scale targets / Small objects |
-| `yolov7-u6.yaml` | YOLOv7-u6 (Large Scale Input) | Suitable for high-resolution input, improves small object detection | High-resolution images / small object detection |
+| `yolov7-C3C2.yaml` / `yolov7-C3C2-u6.yaml` | C3C2 Module (C3 variant, cross-stage design) | Improves how features flow through the network and combine across layers | Improving accuracy in medium-sized models |
+| `yolov7-DCNv2.yaml` / `yolov7-DCNv2-u6.yaml` | DCNv2 (Deformable Convolution v2) | Learns sampling positions that adapt to object shapes | Nonrigid or deformable objects |
+| `yolov7-goldyolo.yaml` / `yolov7-goldyolo-u6.yaml` / `yolov7-goldyolo-simple.yaml` | Gold-YOLO (combined optimizations) | Combines several optimizations to improve the balance between average precision and speed | Improving overall model performance |
+| `yolov7-MobileOne.yaml` / `yolov7-MobileOne-u6.yaml` / `yolov7-tiny-MobileOne.yaml` | MobileOne lightweight backbone | Optimizes inference speed for phones and embedded devices | Mobile and edge devices |
+| `yolov7-RepNCSPELAN.yaml` / `yolov7-RepNCSPELAN-u6.yaml` | RepNCSPELAN (Composite Module) backbone | Combines reparameterization with an NCSPELAN-style design | Balancing feature learning during training with efficient inference |
+| `yolov7-rtdetr.yaml` / `yolov7-rtdetr-u6.yaml` | RT-DETR head | Replaces the detection head with `RTDETRDecoder` for more stable localization and classification | Real-time detection with high accuracy requirements |
+| `yolov7-simple.yaml` | Simplified YOLOv7 | Reduces the parameter count and computation for faster inference | Very low latency inference |
+| `yolov7-tiny-AKConv.yaml` | AKConv (Adaptive Kernel Convolution) | Replaces standard convolutions to adapt to different object shapes and sizes | Small or irregularly shaped objects |
+| `yolov7-tiny-goldyolo-simple.yaml` | Gold-YOLO (combined optimizations) | Combines several optimizations to improve the balance between average precision and speed | Improving overall model performance |
+| `yolov7-tiny-goldyolo.yaml` | Gold-YOLO (combined optimizations) | Combines several optimizations to improve the balance between average precision and speed | Improving overall model performance |
+| `yolov7-tiny-MobileNetv3.yaml` | MobileNetv3 lightweight backbone | Uses a lightweight design for mobile and embedded devices | Mobile and edge devices |
+| `yolov7-tiny-PPLCNet.yaml` | PPLCNet (PaddlePaddle Lightweight Network) backbone | Lightweight PPLCNet feature extraction | Mobile and edge deployment |
+| `yolov7-tiny-RepNCSPELAN.yaml` | RepNCSPELAN (Composite Module) backbone | Combines reparameterization with an NCSPELAN-style design | Balancing feature learning during training with efficient inference |
+| `yolov7-tiny-rtdetr.yaml` | RT-DETR head | Replaces the detection head with `RTDETRDecoder` for more stable localization and classification | Real-time detection with high accuracy requirements |
+| `yolov7-tiny-simple.yaml` | Simplified YOLOv7-tiny | Reduces the parameter count and computation for faster inference | Very low latency inference |
+| `yolov7-tiny-sn2.yaml` | SN² architecture | Combines multi-scale feature fusion with efficient convolutions to detect small objects in complex scenes | Small objects in crowded scenes with varying scales and complex backgrounds |
+| `yolov7-u6.yaml` | YOLOv7-u6 (Large Scale Input) | Supports high-resolution inputs to improve small-object detection | Small objects in high-resolution images |
 
 ### YOLOv8 Series
-| Model Name | Improved Module / Architecture (Summary) | Improvements over Original YOLO | Strengths & Application Scenarios |
+| Model Name | Module or Architecture Change | Improvements over the Original YOLO | Typical Applications |
 | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------: | --------------------------------- | ----------------- |
 | `yolov8.yaml` | Standard YOLOv8 | Standard YOLOv8 | General object detection |
-| `yoloe-v8.yaml` | YOLOEDetect head | Open-vocabulary object detection model | Suitable for open-vocabulary, general object detection |
-| `yolov8-cls-resnet101.yaml` / `yolov8-cls-resnet50.yaml` / `yolov8-cls.yaml` | ResNet101/50 backbone | Enhances feature extraction for classification tasks | Image classification tasks |
-| `yolov8-rtdetr.yaml` | RT-DETR head | Replaces detection head with `RTDETRDecoder`, pursuing more stable localization and classification | Requires high accuracy while providing real-time performance |
-| `yolov8-AIFI.yaml` | AIFI | Exchange information within a feature level using attention | Occlusion and cluttered backgrounds |
-| `yolov8-AKConv.yaml` | AKConv (Adaptive Kernel Convolution) | Replaces standard convolution, improves adaptability to objects of different sizes and shapes | Small objects or irregularly shaped objects |
-| `yolov8-BoT3.yaml` | BoT3 (Bottleneck Transformer) | Combines Multi-Head Self-Attention (MHSA) in C2f module | Scenarios requiring global context capture |
-| `yolov8-C2f-DAttention.yaml` | C2f + DAttention backbone | Combines C2f with dynamic attention mechanism | Tasks requiring strong attention mechanisms |
-| `yolov8-C2f-DRB.yaml` | C2f + DRB (Dynamic Residual Block) backbone | Combines C2f with dynamic residual block | Tasks requiring flexible feature extraction |
-| `yolov8-C2f-EMBC.yaml` | C2f + EMBC (Efficient Multi-Branch Convolution) backbone | Combines C2f with efficient multi-branch convolution | Tasks requiring efficient feature extraction |
-| `yolov8-C2f-EMSC.yaml` | C2f + EMSC (Efficient Multi-Scale Convolution) backbone | Combines C2f with efficient multi-scale convolution | Tasks requiring multi-scale feature extraction |
-| `yolov8-C2f-EMSCP.yaml` | C2f + EMSCP (Efficient Multi-Branch and Multi-Scale Convolution and Pooling) backbone | Combines C2f with efficient multi-scale convolution and pooling | Tasks requiring multi-scale feature extraction |
-| `yolov8-C2f-FasterBlock.yaml` | C2f + FasterBlock backbone | Combines C2f with FasterBlock | Tasks requiring efficient feature extraction |
-| `yolov8-C2f-GhostModule-DynamicConv.yaml` | C2f + GhostModule + DynamicConv backbone | Combines C2f, GhostModule, and Dynamic Convolution | Mobile/edge deployment |
-| `yolov8-C2f-MSBlockv2.yaml` | C2f + MSBlockv2 backbone | Combines C2f with MSBlockv2 | Tasks requiring multi-scale feature extraction |
-| `yolov8-C2f-OREPA.yaml` | C2f + OREPA (Optimized Re-parameterization) backbone | Combines C2f with OREPA | Training-deployment integration optimization |
-| `yolov8-C2f-REPVGGOREPA.yaml` | C2f + RepVGG + OREPA backbone | Combines C2f, RepVGG, and OREPA | Training-deployment integration optimization |
-| `yolov8-C2f-RetBlock.yaml` | C2f + RetBlock backbone | Combines C2f with RetBlock | Tasks requiring efficient feature extraction |
-| `yolov8-C2f-RVB-EMA.yaml` | C2f + RVB (RepVGG Module) + EMA backbone | Combines C2f, RVB, and EMA | Training-deployment integration optimization |
-| `yolov8-C2f-RVB.yaml` | C2f + RVB (RepVGG Module) backbone | Combines C2f with RVB | Tasks requiring efficient feature extraction |
-| `yolov8-C2f-Star-CAA.yaml` | C2f + Star-CAA (Criss-Cross Attention) backbone | Combines C2f with Criss-Cross Attention | Tasks requiring strong attention mechanisms |
-| `yolov8-C2f-StarNet.yaml` | C2f + StarNet backbone | Combines C2f with StarNet | Tasks requiring strong attention mechanisms |
-| `yolov8-C2f-UniRepLKNetBlock.yaml` | C2f + UniRepLKNetBlock backbone | Combines C2f with UniRepLKNetBlock | Tasks requiring efficient feature extraction |
-| `yolov8-CAConv.yaml` | CAConv (Coordinate Attention Convolution) | Integrates coordinate attention, strengthens spatial position and channel relationships | Fine localization, complex background scenarios |
-| `yolov8-ChannelAggregationFFN.yaml` | ChannelAggregationFFN backbone | Introduces ChannelAggregationFFN (MogaNet module) for channel feature aggregation and cross-channel interaction, enhancing feature representation and efficiency | Complex scenarios and high-performance object detection tasks |
-| `yolov8-CNeB-neck.yaml` | CNeB-neck (Cross-Stage Network Block) neck | Adjusts Neck structure to improve feature fusion or lightweighting | Scenarios seeking balance between efficiency and accuracy |
-| `yolov8-CoordAtt.yaml` | CoordAtt (Coordinate Attention) | Adds coordinate attention to C2f module, captures direction and position-sensitive information | Small objects, scenarios where positional information is important |
-| `yolov8-CPAarch.yaml` | CPAarch (Channel and Position Attention Architecture) backbone | Combines channel and position attention mechanisms | Tasks requiring strong attention mechanisms |
-| `yolov8-CPCA.yaml` | CPCA (Channel and Position Cross Attention) | Enhances interaction between channel and position attention | Accuracy improvement in complex scenarios |
-| `yolov8-CrissCrossAttention.yaml` | Criss-Cross Attention | Enhances spatial attention mechanism | Tasks requiring strong attention mechanisms |
-| `yolov8-D-LKAAttention.yaml` | D-LKA (Deformable Large Kernel Attention) | Combines large receptive field and deformable attention, improves performance for distant and irregular objects | Distant/irregular object detection |
-| `yolov8-DAttention.yaml` | DAttention (Dynamic Attention Module) backbone | Dynamically allocates attention weights, improves robustness to noise | Scenarios with heavy background interference |
-| `yolov8-DCNv2.yaml` | DCNv2 (Deformable Convolution v2) | Uses learnable deformable sampling positions, improves adaptability to object shapes | Non-rigid / deformable object detection |
-| `yolov8-deconv.yaml` | Deconv (Deconvolution Upsampling) neck | Uses deconvolution layer instead of `nn.Upsample`, learnable upsampling parameters | Scenarios requiring fine feature recovery |
-| `yolov8-DiT-C2f-UIB-FMDI.yaml` | DiT + C2f + UIB (Unified Interaction block) + FMDI (Feature Multi-Dimension Interaction) backbone | Combines multiple modules to enhance representation capability | High-accuracy tasks |
-| `yolov8-ECAAttention.yaml` | ECAAttention (Efficient Channel Attention) backbone | Efficient channel attention mechanism | Tasks requiring strong attention mechanisms |
-| `yolov8-EffectiveSE.yaml` | EffectiveSE (Improved SE Attention) | Adds to C3 module, strengthens channel reweighting, low computation cost | General accuracy improvement |
-| `yolov8-Extend.yaml` | Extend（YOLOv8-Extend Improved Architecture） | Integrates GSConv, BiFPN, CBAM and lightweight modules to enhance multi-scale feature fusion and small object detection capability | Complex scenes and small object detection tasks |
-| `yolov8-Faster-Block-CGLU.yaml` | Faster-Block + CGLU (Convolutional Gated Linear Unit) backbone | Combines Faster-Block with CGLU | Tasks requiring efficient feature extraction |
-| `yolov8-Faster-EMA.yaml` | Faster-EMA (Exponential Moving Average) backbone | Combines Faster-Block with EMA | Training-deployment integration optimization |
-| `yolov8-FasterNet.yaml` | FasterNet (High-efficiency backbone) | Enhances feature flow and inference efficiency | Edge devices / Mobile |
-| `yolov8-GAMAttention.yaml` | GAMAttention (Global Attention Module) backbone | Enhances global attention mechanism | Tasks requiring strong attention mechanisms |
-| `yolov8-goldyolo.yaml` | goldyolo (Integrated Optimization Design) | Collection of multiple improvement strategies, improves AP and speed ratio | Scenarios seeking overall performance improvement |
-| `yolov8-hornet-backbone.yaml` | Hornet (Recursive Gated Convolution) backbone | Uses `HorNet` blocks for backbone or neck, improves efficiency and performance | High-accuracy tasks |
-| `yolov8-hornet-neck.yaml` | Hornet neck | Neck enhancing feature fusion | Tasks requiring strong feature fusion |
-| `yolov8-HWD.yaml` | HWD (Hierarchical Weight Decomposition) backbone | Feature extraction with hierarchical weight decomposition | Tasks requiring efficient feature extraction |
-| `yolov8-l-mobilenetv3s.yaml` | Lite MobileNetv3s backbone | Lightweight MobileNetv3s feature extraction | Mobile/edge deployment |
-| `yolov8-LCDConv.yaml` | LCDConv (Lightweight Context Decomposition Convolution) backbone | Lightweight context decomposition convolution | Mobile/edge deployment |
-| `yolov8-LeakyReLU.yaml` | Changes activation to LeakyReLU | More conservative activation choice (beneficial for some convergence) | Training stability adjustment for some datasets |
-| `yolov8-Lite-c.yaml` | Lite-c (Lightweight Variant) backbone | Lightweight variant | Mobile/edge deployment |
-| `yolov8-Lite-g.yaml` | Lite-g (Lightweight Variant with Ghost Module) backbone | Lightweight variant combined with Ghost module | Mobile/edge deployment |
-| `yolov8-Lite-s.yaml` | Lite-s (Lightweight Small Variant) backbone | Lightweight small variant | Mobile/edge deployment |
-| `yolov8-MHSA.yaml` | MHSA (Multi-Head Self-Attention) backbone | Enhances multi-head self-attention mechanism | Tasks requiring strong attention mechanisms |
-| `yolov8-MLA.yaml` | MLA (Mixed Local Attention module) | Introduces Mixed Local Channel Attention (MLA) into the YOLOv8 backbone to capture both channel and local spatial features, enhancing representation for small objects and complex scenes | Enhances small-object detection and performance in complex scenes |
-| `yolov8-mobile3s.yaml` | Mobile3s backbone | Lightweight MobileNetv3 feature extraction | Mobile/edge deployment |
-| `yolov8-mobileone-backbone.yaml` | MobileOne backbone | Lightweight MobileOne feature extraction | Mobile/edge deployment |
-| `yolov8-MobileOne.yaml` | MobileOne neck | Neck enhancing feature fusion | Tasks requiring strong feature fusion |
-| `yolov8-mobilev3l.yaml` | MobileV3-Large backbone | Lightweight MobileNetv3 Large feature extraction | Mobile/edge deployment |
-| `yolov8-MogaNet.yaml` | MogaNet module | Uses MogaNet's channel-aggregation design to enhance cross-channel feature interaction and efficiency, strengthening representation capability in the YOLOv8 backbone | High-performance, lightweight object detection |
-| `yolov8-MSFM.yaml` | MSFM (Multi-Scale Feature Module) backbone | Module enhancing multi-scale features | Tasks requiring multi-scale feature extraction |
-| `yolov8-MultiOrderGatedAggregation.yaml` | Multi-Order Gated Aggregation module | Introduces a Multi-Order Gated Aggregation mechanism to enhance channel and spatial feature interactions, leveraging multi-order feature sequences and gated learning to improve representation capability | Complex scenes and fine-grained object detection |
-| `yolov8-ODConvNext.yaml` | ODConvNext (Dynamic Convolution Next) | Introduces `ODConv`, a dynamic convolution with multi-dimensional learning | Complex feature demand scenarios |
-| `yolov8-p2.yaml`、`yolov8-p34.yaml`、`yolov8-p6.yaml`、 `yolov8-p7.yaml` | Adjust output levels (P2/P34/P6/P7 correspond to different pyramid layers) | Supports larger/smaller scale detection needs (P7 is better for large scale) | General object detection, specialized for small/medium/large objects |
-| `yolov8-PPLCNet.yaml` | PPLCNet (PaddlePaddle Lightweight Network) backbone | Lightweight PPLCNet feature extraction | Mobile/edge deployment |
-| `yolov8-RepNCSPELAN.yaml` / `yolov8-RepNCSPELAN-pose.yaml` / `yolov8-RepNCSPELAN-seg.yaml` | RepNCSPELAN | Compare detection, pose and instance segmentation on a shared backbone design | Locating people, joints and individual silhouettes |
-| `yolov8-RepVGG-A1-backbone.yaml` | RepVGG-A1 backbone | Lightweight RepVGG-A1 feature extraction | Mobile/edge deployment |
-| `yolov8-RepVGG.yaml` | RepVGG (Re-parameterized VGG) | Multi-branch during training, merged into single convolution for inference, balances accuracy and speed | Scenarios requiring both training accuracy and inference efficiency |
-| `yolov8-RepViTBlock.yaml` | RepViTBlock backbone | Combines Rep and ViT feature extraction | Tasks requiring efficient feature extraction |
-| `yolov8-SEAttention.yaml` | SEAttention (Squeeze-and-Excitation Attention) backbone | Enhances SE attention mechanism | Tasks requiring strong attention mechanisms |
-| `yolov8-SegNextAttention.yaml` / `yolov8-SegNextAttention-seg.yaml` | SegNeXt spatial attention | Select a detection or instance segmentation head according to the labels | Detect small objects or trace their outlines |
-| `yolov8-ShuffleAttention.yaml` | ShuffleAttention backbone | Enhances channel and spatial attention mechanism | Tasks requiring strong attention mechanisms |
-| `yolov8-Shufflenetv2.yaml` | ShuffleNetv2 backbone | Lightweight ShuffleNetv2 feature extraction | Mobile/edge deployment |
-| `yolov8-SimAM.yaml` | SimAM (Simple Attention Module) backbone | Simplified attention module | Tasks requiring strong attention mechanisms |
-| `yolov8-SimSPPF.yaml` | SimSPPF (Simple SPPF) backbone | Simplified SPPF module | Tasks requiring efficient feature extraction |
-| `yolov8-SKAttention.yaml` | SKAttention (Selective Kernel Attention) backbone | Enhances selective kernel attention mechanism | Scenarios with significant multi-scale/shape variation |
-| `yolov8-sn2.yaml` | SN² architecture | Enhances multi-scale feature fusion and efficient convolution design, improving performance on small objects and complex scenes | Complex backgrounds / multi-object scenes / multi-scale targets / small objects |
-| `yolov8-SPDConv.yaml` | SPDConv (Spatially Pooled Convolution) backbone | Enhances spatially pooled convolution feature extraction | Tasks requiring efficient feature extraction |
-| `yolov8-SPPCSPC.yaml` | SPPCSPC (SPP + CSP variant) backbone | Combines SPP and CSP, enhances multi-scale pooling and feature representation | Small object and representation stability improvement |
-| `yolov8-StripNet-sn2.yaml` | StripNet-sn2 (Strip Backbone Network) | Strip convolution reduces computation, enhances multi-scale feature fusion, maintains lightweight design and improves small object detection capability | Mobile / lightweight scenarios / Small objects / Multi-scale targets |
-| `yolov8-SwinTransformer.yaml` | Swin Transformer backbone | Transformer enhancing local and global features | Tasks requiring strong context understanding capabilities |
-| `yolov8-TripletAttention.yaml` | TripletAttention backbone | Enhances triplet attention mechanism | Tasks requiring strong attention mechanisms |
-| `yolov8-VanillaNet.yaml` | VanillaNet (Minimalist Network) | Uses `VanillaNet` as backbone, pursues the simplest architecture | Scenarios requiring easy deployment/debugging |
-| `yolov8-C2f-UIB-seg.yaml` | C2f + UIB (Unified Instance Boundary) segmentation module | Combines the C2f structure with a UIB segmentation branch to enhance boundary awareness and instance segmentation capability within YOLOv8 | Fine-grained instance segmentation and boundary prediction tasks |
-| `yolov8-MobileViT-seg.yaml` | MobileViT (lightweight backbone network) | Lightweight design, improves efficiency | Mobile / lightweight deployment scenarios |
+| `yoloe-v8.yaml` | YOLOEDetect head | Open-vocabulary object detection model | General and open-vocabulary object detection |
+| `yolov8-cls-resnet101.yaml` / `yolov8-cls-resnet50.yaml` / `yolov8-cls.yaml` | ResNet101/50 backbone | Enhances feature extraction for classification tasks | Image classification |
+| `yolov8-rtdetr.yaml` | RT-DETR head | Replaces the detection head with `RTDETRDecoder` for more stable localization and classification | Real-time detection with high accuracy requirements |
+| `yolov8-AIFI.yaml` | AIFI | Exchange information within a feature level using attention | Occluded objects and cluttered backgrounds |
+| `yolov8-AKConv.yaml` | AKConv (Adaptive Kernel Convolution) | Replaces standard convolutions to adapt to different object shapes and sizes | Small or irregularly shaped objects |
+| `yolov8-BoT3.yaml` | BoT3 (Bottleneck Transformer) | Adds multi-head self-attention (MHSA) to C2f | Scenes where the surrounding context matters |
+| `yolov8-C2f-DAttention.yaml` | C2f + DAttention backbone | Combines C2f with dynamic attention mechanism | Tasks that rely heavily on attention |
+| `yolov8-C2f-DRB.yaml` | C2f + DRB (Dynamic Residual Block) backbone | Combines C2f with dynamic residual block | Tasks that require flexible feature extraction |
+| `yolov8-C2f-EMBC.yaml` | C2f + EMBC (Efficient Multi-Branch Convolution) backbone | Combines C2f with efficient multi-branch convolution | Efficient feature extraction |
+| `yolov8-C2f-EMSC.yaml` | C2f + EMSC (Efficient Multi-Scale Convolution) backbone | Combines C2f with efficient multi-scale convolution | Multi-scale feature extraction |
+| `yolov8-C2f-EMSCP.yaml` | C2f + EMSCP (Efficient Multi-Branch and Multi-Scale Convolution and Pooling) backbone | Combines C2f with efficient multi-scale convolution and pooling | Multi-scale feature extraction |
+| `yolov8-C2f-FasterBlock.yaml` | C2f + FasterBlock backbone | Combines C2f with FasterBlock | Efficient feature extraction |
+| `yolov8-C2f-GhostModule-DynamicConv.yaml` | C2f + GhostModule + DynamicConv backbone | Combines C2f, GhostModule, and Dynamic Convolution | Mobile and edge deployment |
+| `yolov8-C2f-MSBlockv2.yaml` | C2f + MSBlockv2 backbone | Combines C2f with MSBlockv2 | Multi-scale feature extraction |
+| `yolov8-C2f-OREPA.yaml` | C2f + OREPA (Optimized Re-parameterization) backbone | Combines C2f with OREPA | Joint optimization of training and deployment |
+| `yolov8-C2f-REPVGGOREPA.yaml` | C2f + RepVGG + OREPA backbone | Combines C2f, RepVGG, and OREPA | Joint optimization of training and deployment |
+| `yolov8-C2f-RetBlock.yaml` | C2f + RetBlock backbone | Combines C2f with RetBlock | Efficient feature extraction |
+| `yolov8-C2f-RVB-EMA.yaml` | C2f + RVB (RepVGG Module) + EMA backbone | Combines C2f, RVB, and EMA | Joint optimization of training and deployment |
+| `yolov8-C2f-RVB.yaml` | C2f + RVB (RepVGG Module) backbone | Combines C2f with RVB | Efficient feature extraction |
+| `yolov8-C2f-Star-CAA.yaml` | C2f + Star-CAA (Criss-Cross Attention) backbone | Combines C2f with Criss-Cross Attention | Tasks that rely heavily on attention |
+| `yolov8-C2f-StarNet.yaml` | C2f + StarNet backbone | Combines C2f with StarNet | Tasks that rely heavily on attention |
+| `yolov8-C2f-UniRepLKNetBlock.yaml` | C2f + UniRepLKNetBlock backbone | Combines C2f with UniRepLKNetBlock | Efficient feature extraction |
+| `yolov8-CAConv.yaml` | CAConv (Coordinate Attention Convolution) | Uses coordinate attention to connect spatial positions with channel features | Precise localization against complex backgrounds |
+| `yolov8-ChannelAggregationFFN.yaml` | ChannelAggregationFFN backbone | Uses MogaNet’s ChannelAggregationFFN to aggregate features and exchange information across channels efficiently | High-performance detection in complex scenes |
+| `yolov8-CNeB-neck.yaml` | CNeB-neck (Cross-Stage Network Block) neck | Changes the neck to improve feature fusion or reduce computation | Balancing accuracy and efficiency |
+| `yolov8-CoordAtt.yaml` | CoordAtt (Coordinate Attention) | Adds coordinate attention to C2f to capture direction and position | Small objects and tasks that depend on precise location |
+| `yolov8-CPAarch.yaml` | CPAarch (Channel and Position Attention Architecture) backbone | Combines channel and position attention mechanisms | Tasks that rely heavily on attention |
+| `yolov8-CPCA.yaml` | CPCA (Channel and Position Cross Attention) | Improves interaction between channel attention and positional attention | Improving accuracy in complex scenes |
+| `yolov8-CrissCrossAttention.yaml` | Criss-Cross Attention | Strengthens spatial attention | Tasks that rely heavily on attention |
+| `yolov8-D-LKAAttention.yaml` | D-LKA (Deformable Large Kernel Attention) | Combines a large receptive field with deformable attention for distant and irregularly shaped objects | Distant or irregularly shaped objects |
+| `yolov8-DAttention.yaml` | DAttention (Dynamic Attention Module) backbone | Adjusts attention weights dynamically to reduce sensitivity to noise | Scenes with distracting backgrounds |
+| `yolov8-DCNv2.yaml` | DCNv2 (Deformable Convolution v2) | Learns sampling positions that adapt to object shapes | Nonrigid or deformable objects |
+| `yolov8-deconv.yaml` | Deconv (Deconvolution Upsampling) neck | Replaces `nn.Upsample` with a transposed convolution that learns how to upsample | Recovering fine details |
+| `yolov8-DiT-C2f-UIB-FMDI.yaml` | DiT + C2f + UIB (Unified Interaction block) + FMDI (Feature Multi-Dimension Interaction) backbone | Combines multiple modules to learn richer features | Tasks that require high accuracy |
+| `yolov8-ECAAttention.yaml` | ECAAttention (Efficient Channel Attention) backbone | Efficient channel attention mechanism | Tasks that rely heavily on attention |
+| `yolov8-EffectiveSE.yaml` | EffectiveSE (Improved SE Attention) | Reweights channels within C3 with little additional computation | Improving overall detection accuracy |
+| `yolov8-Extend.yaml` | Extend（YOLOv8-Extend Improved Architecture） | Combines GSConv, BiFPN, CBAM and lightweight blocks to fuse features across scales and detect small objects | Small objects in complex scenes |
+| `yolov8-Faster-Block-CGLU.yaml` | Faster-Block + CGLU (Convolutional Gated Linear Unit) backbone | Combines Faster-Block with CGLU | Efficient feature extraction |
+| `yolov8-Faster-EMA.yaml` | Faster-EMA (Exponential Moving Average) backbone | Combines Faster-Block with EMA | Joint optimization of training and deployment |
+| `yolov8-FasterNet.yaml` | FasterNet (High-efficiency backbone) | Improves feature flow and inference efficiency | Mobile and edge devices |
+| `yolov8-GAMAttention.yaml` | GAMAttention (Global Attention Module) backbone | Strengthens global attention | Tasks that rely heavily on attention |
+| `yolov8-goldyolo.yaml` | Gold-YOLO (combined optimizations) | Combines several optimizations to improve the balance between average precision and speed | Improving overall model performance |
+| `yolov8-hornet-backbone.yaml` | Hornet (Recursive Gated Convolution) backbone | Uses `HorNet` blocks in the backbone or neck to improve efficiency and performance | Tasks that require high accuracy |
+| `yolov8-hornet-neck.yaml` | Hornet neck | Improves feature fusion in the neck | Tasks that rely on feature fusion |
+| `yolov8-HWD.yaml` | HWD (Hierarchical Weight Decomposition) backbone | Feature extraction with hierarchical weight decomposition | Efficient feature extraction |
+| `yolov8-l-mobilenetv3s.yaml` | Lite MobileNetv3s backbone | Lightweight MobileNetv3s feature extraction | Mobile and edge deployment |
+| `yolov8-LCDConv.yaml` | LCDConv (Lightweight Context Decomposition Convolution) backbone | Lightweight context decomposition convolution | Mobile and edge deployment |
+| `yolov8-LeakyReLU.yaml` | Changes activation to LeakyReLU | Uses a more conservative activation function that can help training converge on some datasets | Tuning training stability for a particular dataset |
+| `yolov8-Lite-c.yaml` | Lite-c (Lightweight Variant) backbone | Lightweight variant | Mobile and edge deployment |
+| `yolov8-Lite-g.yaml` | Lite-g (Lightweight Variant with Ghost Module) backbone | Lightweight variant combined with Ghost module | Mobile and edge deployment |
+| `yolov8-Lite-s.yaml` | Lite-s (Lightweight Small Variant) backbone | Lightweight small variant | Mobile and edge deployment |
+| `yolov8-MHSA.yaml` | MHSA (Multi-Head Self-Attention) backbone | Enhances multi-head self-attention mechanism | Tasks that rely heavily on attention |
+| `yolov8-MLA.yaml` | MLA (Mixed Local Attention module) | Adds mixed local channel attention (MLA) to the YOLOv8 backbone to capture channel information and local spatial details for small objects | Small-object detection in complex scenes |
+| `yolov8-mobile3s.yaml` | Mobile3s backbone | Lightweight MobileNetv3 feature extraction | Mobile and edge deployment |
+| `yolov8-mobileone-backbone.yaml` | MobileOne backbone | Lightweight MobileOne feature extraction | Mobile and edge deployment |
+| `yolov8-MobileOne.yaml` | MobileOne neck | Improves feature fusion in the neck | Tasks that rely on feature fusion |
+| `yolov8-mobilev3l.yaml` | MobileV3-Large backbone | Lightweight MobileNetv3 Large feature extraction | Mobile and edge deployment |
+| `yolov8-MogaNet.yaml` | MogaNet module | Uses MogaNet’s channel aggregation in the YOLOv8 backbone to exchange information efficiently across channels | Fast, lightweight object detection |
+| `yolov8-MSFM.yaml` | MSFM (Multi-Scale Feature Module) backbone | Strengthens features at multiple scales | Multi-scale feature extraction |
+| `yolov8-MultiOrderGatedAggregation.yaml` | Multi-Order Gated Aggregation module | Uses multi-order gated aggregation to model interactions between channels and spatial features | Fine-grained detection in complex scenes |
+| `yolov8-ODConvNext.yaml` | ODConvNext (Dynamic Convolution Next) | Introduces `ODConv`, a dynamic convolution that learns across multiple dimensions | Tasks that require complex feature representations |
+| `yolov8-p2.yaml`、`yolov8-p34.yaml`、`yolov8-p6.yaml`、 `yolov8-p7.yaml` | Feature pyramid output levels (P2/P34/P6/P7 correspond to different pyramid layers) | Adapts detection to object size, with P7 suited to larger objects | General detection with variants for small, medium and large objects |
+| `yolov8-PPLCNet.yaml` | PPLCNet (PaddlePaddle Lightweight Network) backbone | Lightweight PPLCNet feature extraction | Mobile and edge deployment |
+| `yolov8-RepNCSPELAN.yaml` / `yolov8-RepNCSPELAN-pose.yaml` / `yolov8-RepNCSPELAN-seg.yaml` | RepNCSPELAN | Compare detection, pose and instance segmentation on a shared backbone design | Locating pedestrians, joints and individual silhouettes |
+| `yolov8-RepVGG-A1-backbone.yaml` | RepVGG-A1 backbone | Lightweight RepVGG-A1 feature extraction | Mobile and edge deployment |
+| `yolov8-RepVGG.yaml` | RepVGG (Re-parameterized VGG) | Trains multiple branches and fuses them into a single convolution for efficient inference | Balancing training accuracy and inference efficiency |
+| `yolov8-RepViTBlock.yaml` | RepViTBlock backbone | Combines Rep and ViT feature extraction | Efficient feature extraction |
+| `yolov8-SEAttention.yaml` | SEAttention (Squeeze-and-Excitation Attention) backbone | Strengthens squeeze-and-excitation attention | Tasks that rely heavily on attention |
+| `yolov8-SegNextAttention.yaml` / `yolov8-SegNextAttention-seg.yaml` | SegNeXt spatial attention | Select a detection or instance segmentation head according to the labels | Locating small objects and tracing their outlines |
+| `yolov8-ShuffleAttention.yaml` | ShuffleAttention backbone | Strengthens both channel and spatial attention | Tasks that rely heavily on attention |
+| `yolov8-Shufflenetv2.yaml` | ShuffleNetv2 backbone | Lightweight ShuffleNetv2 feature extraction | Mobile and edge deployment |
+| `yolov8-SimAM.yaml` | SimAM (Simple Attention Module) backbone | Simplified attention module | Tasks that rely heavily on attention |
+| `yolov8-SimSPPF.yaml` | SimSPPF (Simple SPPF) backbone | Simplified SPPF module | Efficient feature extraction |
+| `yolov8-SKAttention.yaml` | SKAttention (Selective Kernel Attention) backbone | Improves selective kernel attention | Objects that vary widely in size and shape |
+| `yolov8-sn2.yaml` | SN² architecture | Combines multi-scale feature fusion with efficient convolutions to detect small objects in complex scenes | Small objects in crowded scenes with varying scales and complex backgrounds |
+| `yolov8-SPDConv.yaml` | SPDConv (Spatially Pooled Convolution) backbone | Enhances spatially pooled convolution feature extraction | Efficient feature extraction |
+| `yolov8-SPPCSPC.yaml` | SPPCSPC (SPP + CSP variant) backbone | Combines SPP and CSP to pool and represent features at multiple scales | Small-object detection and stable feature representations |
+| `yolov8-StripNet-sn2.yaml` | StripNet-sn2 (Strip Backbone Network) | Uses strip convolutions to reduce computation and improve multi-scale fusion for small-object detection | Small objects and varied object sizes on mobile devices |
+| `yolov8-SwinTransformer.yaml` | Swin Transformer backbone | Uses a Transformer to capture local and global features | Tasks that depend on the surrounding context |
+| `yolov8-TripletAttention.yaml` | TripletAttention backbone | Enhances triplet attention mechanism | Tasks that rely heavily on attention |
+| `yolov8-VanillaNet.yaml` | VanillaNet (Minimalist Network) | Uses `VanillaNet` to simplify the backbone | Models that need to be easy to deploy and debug |
+| `yolov8-C2f-UIB-seg.yaml` | C2f + UIB (Unified Instance Boundary) segmentation module | Combines C2f with a UIB segmentation branch in YOLOv8 to refine instance masks and their boundaries | Fine-grained instance segmentation and boundary prediction |
+| `yolov8-MobileViT-seg.yaml` | MobileViT (lightweight backbone network) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
 | `yolov8-ghost.yaml` / `yolov8-ghost-p2.yaml` / `yolov8-ghost-p6.yaml` | Ghost modules with P2 / P6 variants | Generate features with fewer convolutions and vary the output levels by object size | Edge devices, distant pedestrians or large vehicles |
-| `yolov8-BlockAttnRes.yaml` / `yolov8-FBAttnRes.yaml` | Attention Residuals | Mix features from different stages with attention | Missed detections in cluttered or occluded scenes |
+| `yolov8-BlockAttnRes.yaml` / `yolov8-FBAttnRes.yaml` | Attention Residuals | Mix features from different stages with attention | Comparing miss rates in cluttered or occluded scenes |
 
 ### YOLOv9 Series
-| Model Name | Improved Module / Architecture (Summary) | Improvements over Original YOLO | Strengths & Application Scenarios |
+| Model Name | Module or Architecture Change | Improvements over the Original YOLO | Typical Applications |
 | ------------------------------------------------ | ---------------------------------------------------------------------: | ----------------------------------------- | -------------------------------------- |
 | `yolov9*.yaml` / `gelan*.yaml` | Standard YOLOv9 | Standard YOLOv9 | General object detection |
-| `gelan-c-AKConv.yaml` | AKConv (Adaptive Kernel Convolution) | Replaces standard convolution, improves adaptability to objects of different sizes and shapes | Small objects or irregularly shaped objects |
-| `gelan-c-DCNV3RepNCSPELAN4.yaml` | DCNv3 + RepNCSPELAN (Deformable Convolution + Re-parameterization/Composite Module) | Adapts to deformable objects, training-inference trade-off | Non-rigid objects / complex shapes |
-| `gelan-c-DualConv.yaml` | DualConv (Dual Path Convolution) | Improves channel/spatial information separation and fusion | Complex backgrounds / multi-scale |
-| `gelan-c-FasterRepNCSPELAN.yaml` | FasterBlock + RepNCSPELAN | Accelerates while maintaining representation capability | Requires high throughput without sacrificing accuracy |
-| `gelan-c-OREPAN.yaml` | OREPA (Re-parameterized attention/fusion) | Strong training, simplified inference | Training-deployment integration optimization |
-| `gelan-c-SCConv.yaml` / `gelan-c-SPDConv.yaml` | SCConv / SPDConv (Special Convolution Variants) | Improves local/multi-scale feature extraction | Multi-scale / structurally variable objects |
-| `gelan-s-FasterRepNCSPELAN.yaml` | s-FasterBlock + RepNCSPELAN (Lightweight Version) | Lightweight while maintaining representation capability | Mobile / lightweight scenarios |
-| `gelan-c-dpose.yaml` | dpose variant (with pose head) | Simultaneous detection and pose estimation | Human/animal pose estimation |
-| `gelan-c-dseg.yaml` | dseg variant (with segmentation head) | Simultaneous detection and instance segmentation | Instance segmentation tasks |
+| `gelan-c-AKConv.yaml` | AKConv (Adaptive Kernel Convolution) | Replaces standard convolutions to adapt to different object shapes and sizes | Small or irregularly shaped objects |
+| `gelan-c-DCNV3RepNCSPELAN4.yaml` | DCNv3 + RepNCSPELAN (Deformable Convolution + Re-parameterization/Composite Module) | Adapts to deformable objects while balancing training and inference costs | Nonrigid objects and complex shapes |
+| `gelan-c-DualConv.yaml` | DualConv (Dual Path Convolution) | Improves how channel and spatial information are separated and recombined | Multi-scale detection against cluttered backgrounds |
+| `gelan-c-FasterRepNCSPELAN.yaml` | FasterBlock + RepNCSPELAN | Speeds up inference while retaining feature quality | High-throughput inference with strict accuracy requirements |
+| `gelan-c-OREPAN.yaml` | OREPA (Re-parameterized attention/fusion) | Learns rich features during training and simplifies inference | Joint optimization of training and deployment |
+| `gelan-c-SCConv.yaml` / `gelan-c-SPDConv.yaml` | SCConv / SPDConv (Special Convolution Variants) | Improves local and multi-scale feature extraction | Objects that vary in scale and structure |
+| `gelan-s-FasterRepNCSPELAN.yaml` | s-FasterBlock + RepNCSPELAN (Lightweight Version) | Keeps the model small while retaining feature quality | Lightweight models for mobile devices |
+| `gelan-c-dpose.yaml` | dpose variant (with pose head) | Detects objects and estimates their poses in one pass | Human and animal pose estimation |
+| `gelan-c-dseg.yaml` | dseg variant (with segmentation head) | Detects objects and predicts their instance masks in one pass | Instance segmentation |
 | `gelan-MoE.yaml` | GELAN + MoE | Combine mixture-of-experts blocks with the Pro Detect head | Mixed product types and images from different sites |
 
 ### YOLOv10 Series
-| Model Name | Improved Module / Architecture (Summary) | Improvements over Original YOLO | Strengths & Application Scenarios |
+| Model Name | Module or Architecture Change | Improvements over the Original YOLO | Typical Applications |
 | ------------------------------------------------ | ---------------------------------------------------------------------: | ----------------------------------------- | -------------------------------------- |
 | `yolov10*.yaml` | Standard YOLOv10 | Standard YOLOv10 | General object detection |
-| `yolov10n-ADNet.yaml` | ADNet (Dedicated attention / decoder module) | Improves classification/localization consistency | Accuracy priority while maintaining speed |
-| `yolov10n-ADown.yaml` | ADown (Adaptive Downsampling Module) | Reduces computation, improves speed | Scenarios requiring speed optimization |
-| `yolov10n-AIFI.yaml` | AIFI | Exchange information within a feature level using attention | Occlusion and cluttered backgrounds |
-| `yolov10n-AirNet.yaml` | RestorationStem | Use a simplified image restoration module before feature extraction | Test the effect of noise and uneven lighting |
-| `yolov10n-ASF.yaml` / `yolov10n-ASFF.yaml` | ASF / ASFF (Attention Fusion Module) | Improves feature fusion and background suppression | Complex backgrounds / low contrast images |
-| `yolov10n-BiFormer.yaml` / `yolov10n-BiFPN.yaml` | BiFormer / BiFPN (Transformer-like / BiFPN) | Better context modeling and pyramid fusion | Requires large-scale context or multi-scale fusion |
-| `yolov10n-C2f-CSPHet.yaml` | CSPHet (CSP + Heterogeneous Attention) | Enhances feature extraction and fusion | Complex scenarios / Multi-scale objects |
-| `yolov10n-C2f-CSPPC.yaml` | CSPPC (CSP + Pixel Attention) | Improves pixel-level feature fusion | Scenarios requiring high-resolution output |
-| `yolov10n-C2f-DLKA.yaml` | DLKA (Deep Deformable Attention) | Expands receptive field, improves performance for distant and irregular objects | Distant / irregular objects |
+| `yolov10n-ADNet.yaml` | ADNet (Dedicated attention / decoder module) | Improves consistency between classification and localization | Accuracy-sensitive detection with speed constraints |
+| `yolov10n-ADown.yaml` | ADown (Adaptive Downsampling Module) | Reduces computation for faster inference | Latency-sensitive applications |
+| `yolov10n-AIFI.yaml` | AIFI | Exchange information within a feature level using attention | Occluded objects and cluttered backgrounds |
+| `yolov10n-AirNet.yaml` | RestorationStem | Use a simplified image restoration module before feature extraction | Measuring the effect of noise and uneven lighting on detection |
+| `yolov10n-ASF.yaml` / `yolov10n-ASFF.yaml` | ASF / ASFF (Attention Fusion Module) | Improves feature fusion and background suppression | Cluttered backgrounds and low-contrast images |
+| `yolov10n-BiFormer.yaml` / `yolov10n-BiFPN.yaml` | BiFormer / BiFPN (Transformer-like / BiFPN) | Better context modeling and pyramid fusion | Tasks that need broad spatial context or multi-scale fusion |
+| `yolov10n-C2f-CSPHet.yaml` | CSPHet (CSP + Heterogeneous Attention) | Enhances feature extraction and fusion | Objects of different sizes in complex scenes |
+| `yolov10n-C2f-CSPPC.yaml` | CSPPC (CSP + Pixel Attention) | Improves pixel-level feature fusion | High-resolution output |
+| `yolov10n-C2f-DLKA.yaml` | DLKA (Deep Deformable Attention) | Expands the receptive field to better detect distant and irregularly shaped objects | Distant or irregularly shaped objects |
 | `yolov10n-C2f-DWRSeg.yaml` | C2f + DWRSeg | Extract features at different dilation rates with a v10Detect head | Objects spanning a wide range of sizes |
-| `yolov10n-C2f-GhostModule.yaml` | GhostModule (Lightweight Module) | Reduces computation, improves speed | Scenarios requiring speed optimization |
-| `yolov10n-C2f-iRMB.yaml` | iRMB (Enhanced Re-parameterization Module) | Improves feature representation capability | Scenarios requiring enhanced feature extraction |
-| `yolov10n-C2f-MLLABlock.yaml` | MLLABlock (Multi-Level Lightweight Module) | Reduces computation, improves speed | Scenarios requiring speed optimization |
-| `yolov10n-C2f-MSBlock.yaml` | MSBlock (Multi-Scale Feature Extraction Module) | Enhances multi-scale feature extraction | Complex backgrounds / Multi-scale objects |
-| `yolov10n-C2f-ODConv.yaml` | ODConv (Deformable Convolution Module) | Expands receptive field, improves performance for distant and irregular objects | Distant / irregular objects |
-| `yolov10n-C2f-OREPA.yaml` | OREPA (Re-parameterization Module) | Strong training, simplified inference | Training-deployment process optimization |
-| `yolov10n-C2f-RepELAN-high.yaml` | RepELAN-high (Efficient Re-parameterization Module) | Improves feature representation capability | Scenarios requiring enhanced feature extraction |
-| `yolov10n-C2f-RepELAN-low.yaml` | RepELAN-low (Lightweight Re-parameterization Module) | Reduces computation, improves speed | Scenarios requiring speed optimization |
-| `yolov10n-C2f-SAConv.yaml` | SAConv (Spatial Attention Convolution) | Enhances spatial feature extraction | Complex backgrounds / Multi-scale objects |
-| `yolov10n-C2f-ScConv.yaml` | ScConv (Spatial Convolution) | Improves spatial feature extraction | Complex backgrounds / Multi-scale objects |
-| `yolov10n-C2f-SENetV1.yaml` | SENetV1 (Channel Attention Network V1) | Improves channel feature extraction | Complex backgrounds / Multi-scale objects |
-| `yolov10n-C2f-SENetV2.yaml` | SENetV2 (Channel Attention Network V2) | Improves channel feature extraction | Complex backgrounds / Multi-scale objects |
-| `yolov10n-C2f-Triple.yaml` | Triple (Multiple Feature Fusion Module) | Enhances multiple feature fusion | Complex scenarios / Multi-scale objects |
-| `yolov10n-CCFM.yaml` | CCFM (Cross-Scale Feature Fusion Module) | Improves multi-channel cross-layer fusion, enhances representation quality | Complex backgrounds, multi-object scenarios |
-| `yolov10n-DAT.yaml` | DAT (Dual Attention Variant) | Improves feature fusion and background suppression | Complex backgrounds / low contrast images |
-| `yolov10n-DLKA.yaml` | DLKA (Large Kernel + Deformable Attention) | Expands receptive field, improves performance for distant and irregular objects | Distant / irregular objects |
-| `yolov10n-DynamicConv.yaml` | DynamicConv (Dynamic Convolution) | Adaptive convolution for local features | Scenarios requiring adaptive local representation |
-| `yolov10n-EVC.yaml` | EVC (Efficient Convolution) | Improves convolution efficiency | Scenarios requiring efficient computation |
-| `yolov10n-FFA.yaml` | FFA (Feature Fusion Module) | Enhances feature fusion and representation capability | Complex scenarios / Multi-scale objects |
-| `yolov10n-FocalModulation.yaml` | FocalModulation | Improves feature extraction for key regions | Scenarios requiring emphasis on specific regions |
-| `yolov10n-HAT.yaml` | HAT (Efficient Attention Module) | Reduces computation, improves speed | Scenarios requiring speed optimization |
-| `yolov10n-HGNet-l.yaml` | HGNet-l (Lightweight High-Order Feature Network) | Reduces computation, improves speed | Scenarios requiring speed optimization |
-| `yolov10n-HGNet-x.yaml` | HGNet-x (High-Order Feature Network) | Enhances feature extraction and fusion | Complex scenarios / Multi-scale objects |
-| `yolov10n-IAT.yaml` | IAT (Image Attention Module) | Improves image feature extraction capability | Scenarios requiring emphasis on image features |
-| `yolov10n-iRMB.yaml` | iRMB (Lightweight Inverted Module) | Reduces computation, improves speed | Scenarios requiring speed optimization |
-| `yolov10n-Light-HGNet-l.yaml` | Light-HGNet-l (Lightweight High-Order Feature Network) | Reduces computation, improves speed | Scenarios requiring speed optimization |
-| `yolov10n-Light-HGNet-x.yaml` | Light-HGNet-x (Lightweight High-Order Feature Network) | Enhances feature extraction and fusion | Complex scenarios / Multi-scale objects |
-| `yolov10n-LSKA.yaml` | LSKA (Lightweight Spatial Attention) | Reduces computation, improves speed | Scenarios requiring speed optimization |
-| `yolov10n-MBformer.yaml` | MBformer (Lightweight Transformer) | Reduces computation, improves speed | Scenarios requiring speed optimization |
-| `yolov10n-MultiSEAM.yaml` | MultiSEAM (Multi-Scale Adaptive Module) | Enhances multi-scale feature extraction | Complex scenarios / Multi-scale objects |
-| `yolov10n-OREPA.yaml` | OREPA (Object Re-identification and Re-localization Module) | Improves object re-identification and re-localization capability | Scenarios requiring emphasis on object identification |
-| `yolov10n-RCSOSA.yaml` | RCSOSA (Re-parameterized Cross-Attention Module) | Improves feature fusion and representation quality | Complex scenarios requiring strong channel fusion |
-| `yolov10n-RepGFPN.yaml` | RepGFPN (Re-parameterized Feature Pyramid Network) | Improves feature pyramid representation capability | Complex scenarios / Multi-scale objects |
-| `yolov10n-RIDNet.yaml` | RIDNet (Lightweight Re-identification Network) | Reduces computation, improves speed | Scenarios requiring speed optimization |
-| `yolov10n-SEAM.yaml` | SEAM (Adaptive Feature Fusion Module) | Enhances feature fusion and representation capability | Complex scenarios / Multi-scale objects |
-| `yolov10n-SENetV2.yaml` | SENetV2 (Improved SENet) | Improves feature extraction and fusion capability | Complex scenarios / Multi-scale objects |
-| `yolov10n-SlimNeck.yaml` | SlimNeck (Lightweight Neck Network) | Reduces computation, improves speed | Scenarios requiring speed optimization |
-| `yolov10n-SPDConv.yaml` | SPDConv (Spatial Attention Convolution) | Improves convolution efficiency | Scenarios requiring efficient computation |
-| `yolov10n-SPPELAN.yaml` | SPPELAN (Spatial Pixel-level Feature Fusion Module) | Enhances spatial pixel-level feature fusion | Complex scenarios / Multi-scale objects |
+| `yolov10n-C2f-GhostModule.yaml` | GhostModule (Lightweight Module) | Reduces computation, improves speed | Latency-sensitive applications |
+| `yolov10n-C2f-iRMB.yaml` | iRMB (Enhanced Re-parameterization Module) | Learns richer feature representations | Tasks that require more detailed features |
+| `yolov10n-C2f-MLLABlock.yaml` | MLLABlock (Multi-Level Lightweight Module) | Reduces computation, improves speed | Latency-sensitive applications |
+| `yolov10n-C2f-MSBlock.yaml` | MSBlock (Multi-Scale Feature Extraction Module) | Enhances multi-scale feature extraction | Objects of varying sizes against cluttered backgrounds |
+| `yolov10n-C2f-ODConv.yaml` | ODConv (Deformable Convolution Module) | Expands the receptive field to better detect distant and irregularly shaped objects | Distant or irregularly shaped objects |
+| `yolov10n-C2f-OREPA.yaml` | OREPA (Re-parameterization Module) | Learns rich features during training and simplifies inference | Optimizing the training and deployment workflow |
+| `yolov10n-C2f-RepELAN-high.yaml` | RepELAN-high (Efficient Re-parameterization Module) | Learns richer feature representations | Tasks that require more detailed features |
+| `yolov10n-C2f-RepELAN-low.yaml` | RepELAN-low (Lightweight Re-parameterization Module) | Reduces computation, improves speed | Latency-sensitive applications |
+| `yolov10n-C2f-SAConv.yaml` | SAConv (Spatial Attention Convolution) | Enhances spatial feature extraction | Objects of varying sizes against cluttered backgrounds |
+| `yolov10n-C2f-ScConv.yaml` | ScConv (Spatial Convolution) | Improves spatial feature extraction | Objects of varying sizes against cluttered backgrounds |
+| `yolov10n-C2f-SENetV1.yaml` | SENetV1 (Channel Attention Network V1) | Improves channel feature extraction | Objects of varying sizes against cluttered backgrounds |
+| `yolov10n-C2f-SENetV2.yaml` | SENetV2 (Channel Attention Network V2) | Improves channel feature extraction | Objects of varying sizes against cluttered backgrounds |
+| `yolov10n-C2f-Triple.yaml` | Triple (Multiple Feature Fusion Module) | Improves fusion across multiple feature sources | Objects of different sizes in complex scenes |
+| `yolov10n-CCFM.yaml` | CCFM (Cross-Scale Feature Fusion Module) | Combines information across channels and layers to produce richer features | Multiple objects against cluttered backgrounds |
+| `yolov10n-DAT.yaml` | DAT (Dual Attention Variant) | Improves feature fusion and background suppression | Cluttered backgrounds and low-contrast images |
+| `yolov10n-DLKA.yaml` | DLKA (Large Kernel + Deformable Attention) | Expands the receptive field to better detect distant and irregularly shaped objects | Distant or irregularly shaped objects |
+| `yolov10n-DynamicConv.yaml` | DynamicConv (Dynamic Convolution) | Adapts the convolution to local features | Tasks that require adaptive local features |
+| `yolov10n-EVC.yaml` | EVC (Efficient Convolution) | Improves convolution efficiency | Compute-constrained applications |
+| `yolov10n-FFA.yaml` | FFA (Feature Fusion Module) | Improves feature fusion and representation | Objects of different sizes in complex scenes |
+| `yolov10n-FocalModulation.yaml` | FocalModulation | Improves feature extraction for key regions | Tasks that focus on specific regions of an image |
+| `yolov10n-HAT.yaml` | HAT (Efficient Attention Module) | Reduces computation, improves speed | Latency-sensitive applications |
+| `yolov10n-HGNet-l.yaml` | HGNet-l (Lightweight High-Order Feature Network) | Reduces computation, improves speed | Latency-sensitive applications |
+| `yolov10n-HGNet-x.yaml` | HGNet-x (High-Order Feature Network) | Enhances feature extraction and fusion | Objects of different sizes in complex scenes |
+| `yolov10n-IAT.yaml` | IAT (Image Attention Module) | Improves image feature extraction | Tasks that depend on distinctive image features |
+| `yolov10n-iRMB.yaml` | iRMB (Lightweight Inverted Module) | Reduces computation, improves speed | Latency-sensitive applications |
+| `yolov10n-Light-HGNet-l.yaml` | Light-HGNet-l (Lightweight High-Order Feature Network) | Reduces computation, improves speed | Latency-sensitive applications |
+| `yolov10n-Light-HGNet-x.yaml` | Light-HGNet-x (Lightweight High-Order Feature Network) | Enhances feature extraction and fusion | Objects of different sizes in complex scenes |
+| `yolov10n-LSKA.yaml` | LSKA (Lightweight Spatial Attention) | Reduces computation, improves speed | Latency-sensitive applications |
+| `yolov10n-MBformer.yaml` | MBformer (Lightweight Transformer) | Reduces computation, improves speed | Latency-sensitive applications |
+| `yolov10n-MultiSEAM.yaml` | MultiSEAM (Multi-Scale Adaptive Module) | Enhances multi-scale feature extraction | Objects of different sizes in complex scenes |
+| `yolov10n-OREPA.yaml` | OREPA (Object Re-identification and Re-localization Module) | Improves object re-identification and re-localization capability | Object identification |
+| `yolov10n-RCSOSA.yaml` | RCSOSA (Re-parameterized Cross-Attention Module) | Improves feature fusion and representation quality | Complex scenes that rely on cross-channel fusion |
+| `yolov10n-RepGFPN.yaml` | RepGFPN (Re-parameterized Feature Pyramid Network) | Improves feature pyramid representation capability | Objects of different sizes in complex scenes |
+| `yolov10n-RIDNet.yaml` | RIDNet (Lightweight Re-identification Network) | Reduces computation, improves speed | Latency-sensitive applications |
+| `yolov10n-SEAM.yaml` | SEAM (Adaptive Feature Fusion Module) | Improves feature fusion and representation | Objects of different sizes in complex scenes |
+| `yolov10n-SENetV2.yaml` | SENetV2 (Improved SENet) | Improves feature extraction and fusion capability | Objects of different sizes in complex scenes |
+| `yolov10n-SlimNeck.yaml` | SlimNeck (Lightweight Neck Network) | Reduces computation, improves speed | Latency-sensitive applications |
+| `yolov10n-SPDConv.yaml` | SPDConv (Spatial Attention Convolution) | Improves convolution efficiency | Compute-constrained applications |
+| `yolov10n-SPPELAN.yaml` | SPPELAN (Spatial Pixel-level Feature Fusion Module) | Enhances spatial pixel-level feature fusion | Objects of different sizes in complex scenes |
 
 ### YOLOv11 Series
-| Model Name | Improved Module / Architecture (Summary) | Improvements over Original YOLO | Strengths & Application Scenarios |
+| Model Name | Module or Architecture Change | Improvements over the Original YOLO | Typical Applications |
 | ------------------------------------------------ | ---------------------------------------------------------------------: | ----------------------------------------- | -------------------------------------- |
 | `yolov11.yaml` | Standard YOLOv11 | Standard YOLOv11 | General object detection |
-| `yoloe-v11.yaml` | YOLOEDetect head | Open-vocabulary object detection model | Suitable for open-vocabulary, general object detection |
+| `yoloe-v11.yaml` | YOLOEDetect head | Open-vocabulary object detection model | General and open-vocabulary object detection |
 | `yolov11-RGBIR.yaml` | RGB + IR dual backbone | Fuse three visible and three infrared channels | Nighttime pedestrian detection and thermal imaging |
-| `yolov11-cls-resnet18.yaml` | ResNet18 backbone | Enhances feature extraction for classification tasks | Image classification tasks |
-| `yolov11-ASF.yaml` | ASF (Adaptive Fusion/Attention) | Improves multi-scale fusion and background suppression | Complex backgrounds / Small objects |
-| `yolov11-BCN.yaml` | BCN (Bidirectional Convolutional Network) | Enhances feature extraction and fusion | Complex backgrounds / Multi-scale objects |
+| `yolov11-cls-resnet18.yaml` | ResNet18 backbone | Enhances feature extraction for classification tasks | Image classification |
+| `yolov11-ASF.yaml` | ASF (Adaptive Fusion/Attention) | Improves multi-scale fusion and background suppression | Small objects against cluttered backgrounds |
+| `yolov11-BCN.yaml` | BCN (Bidirectional Convolutional Network) | Enhances feature extraction and fusion | Objects of varying sizes against cluttered backgrounds |
 | `yolov11-BiFPN.yaml` | BiFPN (Bidirectional Feature Pyramid Network) | Enhances multi-scale feature fusion | Multi-scale object detection |
 | `yolov11-C2PSA-Agent.yaml` | C2PSA + Agent Attention | Combine regional and global information through agent features | Multiple objects in cluttered scenes |
-| `yolov11-C2PSA-CGA.yaml` | C2PSA (Channel-Position Self-Attention) combined with CGA (Channel Guided Attention) | Enhances channel and position interaction | Complex backgrounds, multi-object scenarios |
-| `yolov11-C2PSA-DAT.yaml` | C2PSA combined with DAT (Dual Attention Transformer) | Combines local and global attention to improve representation capability | Complex backgrounds, multi-object scenarios |
-| `yolov11-C2PSA-DiT-CCFM.yaml` / `yolov11-C2PSA-DiT.yaml` | C2PSA combined with DiT (Dual Transformer) (and CCFM (Cross-Channel Fusion Module)) | Enhances channel/position interaction, improves global context modeling capability | Complex backgrounds, multi-object scenarios |
-| `yolov11-C2PSA-KS.yaml` | C2PSA (Position-Sensitive Attention) combined with Kernel Selection (KS) module | Enhances multi-scale receptive field modeling and spatial attention representation | Multi-scale complex scenarios, small object detection |
-| `yolov11-C2PSA-SENetV2-LightHGNetV2-l.yaml` / `yolov11-C2PSA-SENetV2-LightHGNetV2-l-CCFM.yaml` | C2PSA combined with SENetV2 and LightHGNetV2-l (Lightweight Backbone) (and CCFM (Cross-Channel Fusion Module)) | Lightweight design, enhances channel and position interaction | Mobile / lightweight scenarios |
-| `yolov11-C2PSA_HV_LCA.yaml` | C2PSA (Position-Sensitive Attention) + HV-LCA (Horizontal-Vertical Local Channel Attention) module | Enhances direction sensitivity and detail recognition capability | Detection tasks for elongated targets and structured scenes |
-| `yolov11-C2PSA_HV_LCA_DynamicTanh.yaml` / `yolov11-C2PSA_HV_LCA_DynamicTanh-CCFM.yaml` | C2PSA (Position-Sensitive Attention) + HV-LCA + DynamicTanh + CCFM | Strengthens non-linear expression and cross-channel fusion capability | High-precision and multi-scale complex scenes |
-| `yolov11-C3k2-ConvNeXtV2Block-BiFPN.yaml` | C3k2 (New block) with ConvNeXtV2 Block and BiFPN | Improves representation flow and multi-scale fusion | Medium-large models requiring stronger representation capability |
-| `yolov11-C3K2-DiTBlock.yaml` | C3K2 with DiT Block (Dual Transformer Block) | Improves representation flow and global context modeling | Medium-large models requiring stronger representation capability |
-| `yolov11-C3k2-FasterBlock-OREPA-v10Detect.yaml` | C3k2 with FasterBlock and OREPA (Re-parameterized Attention) | Improves representation flow and inference efficiency | Medium-large models requiring stronger representation capability |
-| `yolov11-C3k2-MLLABlock-2-SlimNeck.yaml` / `yolov11-C3k2-MLLABlock-2.yaml` | C3k2 with MLLABlock-2 (and SlimNeck) | Improves representation flow and inference efficiency | Medium-large models requiring stronger representation capability |
-| `yolov11-C3k2-OREPA-backbone-v10Detect.yaml` / `yolov11-C3k2-OREPA-backbone.yaml` | C3k2 with OREPA backbone (Re-parameterized Attention) | Improves representation flow and inference efficiency | Medium-large models requiring stronger representation capability |
-| `yolov11-C3k2-UIB-CCFM.yaml` / `yolov11-C3k2-UIB-FMDI.yaml` / `yolov11-C3k2-UIB.yaml` | C3k2 with UIB (Unified Interaction Block) | Improves representation flow and channel/position interaction | Medium-large models requiring stronger representation capability |
-| `yolov11-C3k2-WTConv.yaml` | C3k2 with WTConv (Weighted Convolution) | Improves representation flow and fusion efficiency | Medium-large models requiring stronger representation capability |
-| `yolov11-CAFormer.yaml` | CAFormer (Channel Attention Transformer) | Combines channel attention and global context modeling | Complex backgrounds, multi-object scenarios |
-| `yolov11-CAS-ViT.yaml` | CAS-ViT (Channel Attention Sparse ViT) module | Enhances global context and channel interaction capabilities | High precision and multi-scale complex scenarios |
-| `yolov11-CCFM.yaml` / `yolov11-CCFM-C2PSA-DAT.yaml` / `yolov11-CCFM-C2PSA-DAT-v10Detect.yaml` | CCFM combined with C2PSA / DAT etc. composite attention | Enhances channel/position interaction and cross-layer fusion | Complex backgrounds, multi-object scenarios |
-| `yolov11-Conv2Former.yaml` | ConvFormer (Convolution + Transformer Hybrid) | Combines local convolution and global attention | Complex backgrounds / Multi-object scenarios |
-| `yolov11-ConvFormer.yaml` | ConvFormer (Convolution + Transformer Hybrid) | Combines local convolution and global attention | Complex backgrounds, multi-object scenarios |
-| `yolov11-ConViT.yaml` | ConViT module | Integrates ConViT (Convolution + Vision Transformer) into YOLOv11, combining convolution and self-attention to capture both local textures and global semantics | Complex scenes and multi-scale object detection tasks |
-| `yolov11-ConvNeXt.yaml` / `yolov11-ConvNeXtv2.yaml` | ConvNeXt (V2) module | Utilizes the modern ConvNeXt (V2) convolutional architecture in YOLOv11 to enhance feature extraction performance and multi-scale feature representation | High precision and multi-scale complex scenarios |
-| `yolov11-COSNet.yaml` | COSNet (Channel Attention + Spatial Attention) | Combines channel and spatial attention, improves feature representation capability | Complex backgrounds, multi-object scenarios |
-| `yolov11-DeBiFormer.yaml` | DeBiFormer (Decomposed Bi-Level Transformer) module | Enhances global and local attention modeling capabilities, improves semantic expression and detail capture through decomposed bi-level attention | High precision and multi-scale complex scenarios |
-| `yolov11-DecoupleNet.yaml` | DecoupleNet (Decoupled Head Design) | Separates classification and regression tasks, improves accuracy | Scenarios requiring high accuracy |
-| `yolov11-DiT-C3k2-UIB-CCFM.yaml` | DiT combined with C3k2, UIB and CCFM | Enhances channel/position interaction and global context modeling | Complex backgrounds, multi-object scenarios |
-| `yolov11-DiT-C3k2-UIB-FMDI-IDetect.yaml` / `yolov11-DiT-C3k2-UIB-FMDI.yaml` | DiT combined with C3k2, UIB and FMDI (Feature Multi-Scale Bidirectional Interaction) | Enhances channel/position interaction and global context modeling | Complex backgrounds, multi-object scenarios |
-| `yolov11-DiT-C3k2-WTConv-CCFM.yaml` | DiT combined with C3k2, WTConv and CCFM | Enhances channel/position interaction and global context modeling | Complex backgrounds, multi-object scenarios |
-| `yolov11-DiT-CCFM-IDetect.yaml` / `yolov11-DiT-CCFM.yaml` | DiT combined with CCFM (Cross-Channel Fusion Module) | Enhances channel/position interaction and global context modeling | Complex backgrounds, multi-object scenarios |
-| `yolov11-DiT.yaml` | DiT (Dual Transformer) | Improves global context modeling capability | Complex backgrounds, multi-object scenarios |
-| `yolov11-DSAN-CCFM.yaml` | DSAN (Dual-Scale Attention Network) + CCFM module | Enhances multi-scale attention and channel feature interaction | High precision and multi-scale complex scenarios |
-| `yolov11-DySnakeConv.yaml` | DySnakeConv (Dynamic Snake Convolution) | Improves feature representation and flow capability | Complex backgrounds, multi-object scenarios |
-| `yolov11-EfficientNet-CCFM-v10Detect.yaml` | EfficientNet combined with CCFM (Cross-Scale Feature Fusion Module) | Enhances channel/position interaction and global context modeling | Complex backgrounds, multi-object scenarios |
-| `yolov11-EfficientNet-OREPA-v10Detect.yaml` | EfficientNet combined with OREPA (Re-parameterized Attention) | Improves representation flow and inference efficiency | Medium-large models requiring stronger representation capability |
-| `yolov11-EfficientNet.yaml` | EfficientNet | Improves representation flow and inference efficiency | Medium-large models requiring stronger representation capability |
-| `yolov11-EfficientNetV1.yaml` / `yolov11-EfficientNetV2.yaml` | EfficientNet V1 / V2 Backbone | Scales width/depth/resolution proportionally to improve feature extraction efficiency and performance | Edge devices / Mobile platforms |
+| `yolov11-C2PSA-CGA.yaml` | C2PSA (Channel-Position Self-Attention) combined with CGA (Channel Guided Attention) | Enhances channel and position interaction | Multiple objects against cluttered backgrounds |
+| `yolov11-C2PSA-DAT.yaml` | C2PSA combined with DAT (Dual Attention Transformer) | Combines local and global attention to improve representation capability | Multiple objects against cluttered backgrounds |
+| `yolov11-C2PSA-DiT-CCFM.yaml` / `yolov11-C2PSA-DiT.yaml` | C2PSA combined with DiT (Dual Transformer) (and CCFM (Cross-Channel Fusion Module)) | Enhances channel/position interaction, improves global context modeling capability | Multiple objects against cluttered backgrounds |
+| `yolov11-C2PSA-KS.yaml` | C2PSA (Position-Sensitive Attention) combined with Kernel Selection (KS) module | Captures information at multiple receptive field sizes and strengthens spatial attention | Small objects in complex scenes with a wide range of object sizes |
+| `yolov11-C2PSA-SENetV2-LightHGNetV2-l.yaml` / `yolov11-C2PSA-SENetV2-LightHGNetV2-l-CCFM.yaml` | C2PSA combined with SENetV2 and LightHGNetV2-l (Lightweight Backbone) (and CCFM (Cross-Channel Fusion Module)) | Lightweight design, enhances channel and position interaction | Lightweight models for mobile devices |
+| `yolov11-C2PSA_HV_LCA.yaml` | C2PSA (Position-Sensitive Attention) + HV-LCA (Horizontal-Vertical Local Channel Attention) module | Improves sensitivity to orientation and fine details | Elongated objects and structured scenes |
+| `yolov11-C2PSA_HV_LCA_DynamicTanh.yaml` / `yolov11-C2PSA_HV_LCA_DynamicTanh-CCFM.yaml` | C2PSA (Position-Sensitive Attention) + HV-LCA + DynamicTanh + CCFM | Improves nonlinear feature modeling and cross-channel fusion | Precise detection across multiple scales in complex scenes |
+| `yolov11-C3k2-ConvNeXtV2Block-BiFPN.yaml` | C3k2 (New block) with ConvNeXtV2 Block and BiFPN | Improves representation flow and multi-scale fusion | Medium and large models that need richer features |
+| `yolov11-C3K2-DiTBlock.yaml` | C3K2 with DiT Block (Dual Transformer Block) | Improves representation flow and global context modeling | Medium and large models that need richer features |
+| `yolov11-C3k2-FasterBlock-OREPA-v10Detect.yaml` | C3k2 with FasterBlock and OREPA (Re-parameterized Attention) | Improves feature flow and inference efficiency | Medium and large models that need richer features |
+| `yolov11-C3k2-MLLABlock-2-SlimNeck.yaml` / `yolov11-C3k2-MLLABlock-2.yaml` | C3k2 with MLLABlock-2 (and SlimNeck) | Improves feature flow and inference efficiency | Medium and large models that need richer features |
+| `yolov11-C3k2-OREPA-backbone-v10Detect.yaml` / `yolov11-C3k2-OREPA-backbone.yaml` | C3k2 with OREPA backbone (Re-parameterized Attention) | Improves feature flow and inference efficiency | Medium and large models that need richer features |
+| `yolov11-C3k2-UIB-CCFM.yaml` / `yolov11-C3k2-UIB-FMDI.yaml` / `yolov11-C3k2-UIB.yaml` | C3k2 with UIB (Unified Interaction Block) | Improves representation flow and channel/position interaction | Medium and large models that need richer features |
+| `yolov11-C3k2-WTConv.yaml` | C3k2 with WTConv (Weighted Convolution) | Improves representation flow and fusion efficiency | Medium and large models that need richer features |
+| `yolov11-CAFormer.yaml` | CAFormer (Channel Attention Transformer) | Combines channel attention and global context modeling | Multiple objects against cluttered backgrounds |
+| `yolov11-CAS-ViT.yaml` | CAS-ViT (Channel Attention Sparse ViT) module | Enhances global context and channel interaction capabilities | Precise detection across multiple scales in complex scenes |
+| `yolov11-CCFM.yaml` / `yolov11-CCFM-C2PSA-DAT.yaml` / `yolov11-CCFM-C2PSA-DAT-v10Detect.yaml` | CCFM combined with C2PSA / DAT etc. composite attention | Enhances channel/position interaction and cross-layer fusion | Multiple objects against cluttered backgrounds |
+| `yolov11-Conv2Former.yaml` | ConvFormer (Convolution + Transformer Hybrid) | Combines local convolution and global attention | Multiple objects against cluttered backgrounds |
+| `yolov11-ConvFormer.yaml` | ConvFormer (Convolution + Transformer Hybrid) | Combines local convolution and global attention | Multiple objects against cluttered backgrounds |
+| `yolov11-ConViT.yaml` | ConViT module | Adds ConViT to YOLOv11, combining convolution and self-attention to capture local textures and global context | Multi-scale detection in complex scenes |
+| `yolov11-ConvNeXt.yaml` / `yolov11-ConvNeXtv2.yaml` | ConvNeXt (V2) module | Uses ConvNeXt V2 in YOLOv11 to extract features efficiently at different scales | Precise detection across multiple scales in complex scenes |
+| `yolov11-COSNet.yaml` | COSNet (Channel Attention + Spatial Attention) | Combines channel and spatial attention to learn richer features | Multiple objects against cluttered backgrounds |
+| `yolov11-DeBiFormer.yaml` | DeBiFormer (Decomposed Bi-Level Transformer) module | Uses two levels of factorized attention to capture global context and local details | Precise detection across multiple scales in complex scenes |
+| `yolov11-DecoupleNet.yaml` | DecoupleNet (Decoupled Head Design) | Separates classification and box regression to improve accuracy | High-accuracy detection |
+| `yolov11-DiT-C3k2-UIB-CCFM.yaml` | DiT combined with C3k2, UIB and CCFM | Connects channel and positional information to model global context | Multiple objects against cluttered backgrounds |
+| `yolov11-DiT-C3k2-UIB-FMDI-IDetect.yaml` / `yolov11-DiT-C3k2-UIB-FMDI.yaml` | DiT combined with C3k2, UIB and FMDI (Feature Multi-Scale Bidirectional Interaction) | Connects channel and positional information to model global context | Multiple objects against cluttered backgrounds |
+| `yolov11-DiT-C3k2-WTConv-CCFM.yaml` | DiT combined with C3k2, WTConv and CCFM | Connects channel and positional information to model global context | Multiple objects against cluttered backgrounds |
+| `yolov11-DiT-CCFM-IDetect.yaml` / `yolov11-DiT-CCFM.yaml` | DiT combined with CCFM (Cross-Channel Fusion Module) | Connects channel and positional information to model global context | Multiple objects against cluttered backgrounds |
+| `yolov11-DiT.yaml` | DiT (Dual Transformer) | Improves global context modeling capability | Multiple objects against cluttered backgrounds |
+| `yolov11-DSAN-CCFM.yaml` | DSAN (Dual-Scale Attention Network) + CCFM module | Enhances multi-scale attention and channel feature interaction | Precise detection across multiple scales in complex scenes |
+| `yolov11-DySnakeConv.yaml` | DySnakeConv (Dynamic Snake Convolution) | Improves feature representation and flow capability | Multiple objects against cluttered backgrounds |
+| `yolov11-EfficientNet-CCFM-v10Detect.yaml` | EfficientNet combined with CCFM (Cross-Scale Feature Fusion Module) | Connects channel and positional information to model global context | Multiple objects against cluttered backgrounds |
+| `yolov11-EfficientNet-OREPA-v10Detect.yaml` | EfficientNet combined with OREPA (Re-parameterized Attention) | Improves feature flow and inference efficiency | Medium and large models that need richer features |
+| `yolov11-EfficientNet.yaml` | EfficientNet | Improves feature flow and inference efficiency | Medium and large models that need richer features |
+| `yolov11-EfficientNetV1.yaml` / `yolov11-EfficientNetV2.yaml` | EfficientNet V1 / V2 Backbone | Scales width, depth and resolution together to extract features more efficiently | Mobile and edge devices |
 | `yolov11-EfficientViM.yaml` / `yolov11-EfficientViT_microsoft.yaml` / `yolov11-EfficientViT_MIT.yaml` | EfficientViM M4 / EfficientViT | Compare feature extraction across backbones | Devices with limited memory and inference time |
-| `yolov11-EMO.yaml` / `yolov11-EMOv2.yaml` | EMO(v2) (Context-Aware Module) | Enhances representation capability by integrating context awareness | Complex backgrounds / Multi-object scenarios |
-| `yolov11-EViT.yaml` / `yolov11-EViT-CCFM.yaml` | EViT (Efficient Vision Transformer) + CCFM | Improves global context modeling and efficiency | Complex backgrounds / Multi-object scenarios |
-| `yolov11-FaNet.yaml` | FaNet (Feature Amplification Network) module | Enhances feature representation and detection performance in complex scenes through spatial context and detail refinement mechanisms | Multi-scale complex scenes, small object detection |
-| `yolov11-FasterNet.yaml` | FasterNet (High-Efficiency Backbone) | Enhances representation flow and inference efficiency | Edge devices / mobile terminals |
-| `yolov11-FastViT.yaml` | FastViT Backbone | Combines FastViT with convolution and high-speed self-attention structures to enhance global context modeling and computational efficiency | Lightweight and high performance |
-| `yolov11-FAT.yaml` | FAT (Feature Aggregation Transformer) module | Transformer-based feature aggregation mechanism to strengthen global and multi-scale feature interaction | Multi-scale complex scenarios |
-| `yolov11-FDConv.yaml` | FDConv (Frequency-Domain Convolution) module | Utilizes frequency-domain features to enhance spatial detail and texture representation capabilities | High precision and multi-scale complex scenarios |
-| `yolov11-FlashInternImage-CCFM.yaml` | Flash InternImage + CCFM module | Enhances efficient attention computation and channel feature fusion capabilities | High precision and multi-scale complex scenarios |
+| `yolov11-EMO.yaml` / `yolov11-EMOv2.yaml` | EMO(v2) (Context-Aware Module) | Incorporates context into feature representations | Multiple objects against cluttered backgrounds |
+| `yolov11-EViT.yaml` / `yolov11-EViT-CCFM.yaml` | EViT (Efficient Vision Transformer) + CCFM | Improves global context modeling and efficiency | Multiple objects against cluttered backgrounds |
+| `yolov11-FaNet.yaml` | FaNet (Feature Amplification Network) module | Refines spatial context and fine details to improve detection in complex scenes | Small objects in complex scenes with a wide range of object sizes |
+| `yolov11-FasterNet.yaml` | FasterNet (High-Efficiency Backbone) | Improves feature flow and inference efficiency | Mobile and edge devices |
+| `yolov11-FastViT.yaml` | FastViT Backbone | Combines convolutions with fast self-attention to model global context efficiently | Lightweight models with high performance requirements |
+| `yolov11-FAT.yaml` | FAT (Feature Aggregation Transformer) module | Uses a Transformer to aggregate features across scales and capture global context | Complex scenes with objects of different sizes |
+| `yolov11-FDConv.yaml` | FDConv (Frequency-Domain Convolution) module | Uses frequency-domain information to represent texture and spatial detail | Precise detection across multiple scales in complex scenes |
+| `yolov11-FlashInternImage-CCFM.yaml` | Flash InternImage + CCFM module | Computes attention more efficiently and combines channel features | Precise detection across multiple scales in complex scenes |
 | `yolov11-FloraNet.yaml` | FocalNet Tiny SRF | Retain the original filename and use a FocalNet backbone | Detection across varied backgrounds |
 | `yolov11-FMDI.yaml` | FMDI (Feature Multi-Scale Bidirectional Interaction) | Enhances multi-scale feature fusion | Multi-scale object detection |
-| `yolov11-FocalNet.yaml` | FocalNet module | Utilizes the FocalNet structure to enhance YOLOv11's attention and local feature modeling capabilities, improving long-range dependencies and detail extraction with Focal Attention | High precision and multi-scale complex scenarios |
-| `yolov11-GCViT.yaml` | GCViT (Global Context Vision Transformer) module | Combines global and local self-attention mechanisms to improve long-range and short-range feature interactions, effectively modeling global context | High precision and multi-scale complex scenarios |
-| `yolov11-GhostNetv1.yaml` / `yolov11-GhostNetv2.yaml` | GhostNet v1 / v2 module | Adopts GhostNet v1 / v2 lightweight networks as YOLOv11 Backbone, using Ghost modules to generate fewer redundant feature maps, improving efficiency and speed | Edge devices / Mobile platforms |
-| `yolov11-GLNet.yaml` | GLNet (Global-Local Network) | Combines global and local features | Complex backgrounds, multi-object scenarios |
-| `yolov11-GroupMixFormer.yaml` | GroupMixFormer Backbone module | Introduces the GroupMixFormer architecture to enhance global and local feature interaction capabilities | High precision and multi-scale complex scenarios |
-| `yolov11-GSPN.yaml` | GSPN (Generalized Spatial Propagation Network) module | Introduces the GSPN spatial propagation mechanism to directly model long-range spatial dependencies on 2D feature maps, improving global context modeling efficiency through line-scan propagation | High-resolution and global context object detection |
-| `yolov11-HorNet.yaml` | HorNet Backbone | Adopts HorNet (High-Order Spatial Interaction Network) to model high-order spatial interactions, combining convolution efficiency with long-range dependency modeling capabilities | High precision and multi-scale complex scenarios |
-| `yolov11-hyper.yaml` | hyper (Hyperparameter or Special Structure Integration) | Model architecture/training strategy adjustment to improve stability | Specific dataset optimization |
-| `yolov11-IdentityFormer.yaml` | IdentityFormer (Lightweight Transformer) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-iFormer.yaml` | iFormer (Hybrid Convolution and Transformer) | Combines local convolution and global attention | Complex backgrounds, multi-object scenarios |
-| `yolov11-InceptionNext.yaml` | InceptionNeXt Backbone | Introduces the InceptionNeXt large-kernel convolution architecture, enhancing the receptive field while improving computational efficiency | Multi-scale complex scenarios, small object detection |
-| `yolov11-KW_ResNet.yaml` | KW_ResNet (Key Re-parameterized ResNet) | Improves representation flow and inference efficiency | Medium-large models requiring stronger representation capability |
-| `yolov11-LAE.yaml` | LAE (Lightweight Attention Enhancement) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-LAUDNet.yaml` | LAUDNet (Lightweight Backbone) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-LCA_DynamicTanh_Concat.yaml` | LCA + DynamicTanh Feature Fusion Module | Combines LCA (Local Context Attention) and DynamicTanh activation function, and enhances local context modeling and feature adaptive adjustment capabilities through cross-layer feature fusion using Concat | Multi-scale object detection |
-| `yolov11-LightHGNetV2-l.yaml` | LightHGNetV2-l (Lightweight Backbone) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-LSKNet.yaml` | LSKNet (Large Selective Kernel Network) Backbone | Introduces the LSKNet large selective kernel architecture, dynamically adjusts the receptive field through the LSK Block and spatial selection mechanism to capture long-range context and enhance small object feature representation | Small object and remote sensing target detection |
-| `yolov11-LSNet.yaml` | LSNet (Lightweight Backbone) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-LWGANet.yaml` | LWGANet (Light-Weight Group Attention Network) Backbone | Introduces the LWGANet lightweight group attention architecture to enhance multi-scale feature modeling efficiency | Lightweight small object and remote sensing target detection |
-| `yolov11-MAFPN.yaml` | MAFPN (Multi‑Branch Auxiliary Feature Pyramid Network) Neck module | Adopts the MAFPN multi-branch auxiliary pyramid feature fusion design in YOLOv11, using Superficial Assisted Fusion (SAF) to strengthen shallow detail transmission and Advanced Assisted Fusion (AAF) to deepen multi-scale feature fusion, comprehensively combining high/low-level semantics and detail information | Multi-scale complex scenarios |
-| `yolov11-MALA.yaml` | MALA (Magnitude-Aware Linear Attention) module | Introduces MALA magnitude-aware linear attention, maintaining the O(N) computational complexity of Linear Attention while incorporating Query magnitude information, making the attention distribution closer to Softmax Attention and enhancing feature modeling capability | Multi-scale complex scenarios, small object detection |
+| `yolov11-FocalNet.yaml` | FocalNet module | Uses FocalNet in YOLOv11 to model local features and applies focal attention to capture long-range dependencies and refine local details | Precise detection across multiple scales in complex scenes |
+| `yolov11-GCViT.yaml` | GCViT (Global Context Vision Transformer) module | Combines global and local self-attention to model both long- and short-range interactions | Precise detection across multiple scales in complex scenes |
+| `yolov11-GhostNetv1.yaml` / `yolov11-GhostNetv2.yaml` | GhostNet v1 / v2 module | Uses GhostNet v1 or v2 as the YOLOv11 backbone to reduce redundant feature maps and speed up inference | Mobile and edge devices |
+| `yolov11-GLNet.yaml` | GLNet (Global-Local Network) | Combines global and local features | Multiple objects against cluttered backgrounds |
+| `yolov11-GroupMixFormer.yaml` | GroupMixFormer Backbone module | Uses GroupMixFormer to connect global and local features | Precise detection across multiple scales in complex scenes |
+| `yolov11-GSPN.yaml` | GSPN (Generalized Spatial Propagation Network) module | Propagates information along scan lines in 2D feature maps to capture long-range spatial relationships efficiently | High-resolution detection that depends on global context |
+| `yolov11-HorNet.yaml` | HorNet Backbone | Uses HorNet to capture higher-order spatial interactions and long-range dependencies efficiently | Precise detection across multiple scales in complex scenes |
+| `yolov11-hyper.yaml` | hyper (Hyperparameter or Special Structure Integration) | Adjusts the architecture or training strategy to improve stability | Tuning for a particular dataset |
+| `yolov11-IdentityFormer.yaml` | IdentityFormer (Lightweight Transformer) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-iFormer.yaml` | iFormer (Hybrid Convolution and Transformer) | Combines local convolution and global attention | Multiple objects against cluttered backgrounds |
+| `yolov11-InceptionNext.yaml` | InceptionNeXt Backbone | Uses large InceptionNeXt kernels to expand the receptive field efficiently | Small objects in complex scenes with a wide range of object sizes |
+| `yolov11-KW_ResNet.yaml` | KW_ResNet (Key Re-parameterized ResNet) | Improves feature flow and inference efficiency | Medium and large models that need richer features |
+| `yolov11-LAE.yaml` | LAE (Lightweight Attention Enhancement) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-LAUDNet.yaml` | LAUDNet (Lightweight Backbone) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-LCA_DynamicTanh_Concat.yaml` | LCA + DynamicTanh Feature Fusion Module | Combines local context attention with DynamicTanh and concatenates features across layers to adapt to local context | Multi-scale object detection |
+| `yolov11-LightHGNetV2-l.yaml` | LightHGNetV2-l (Lightweight Backbone) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-LSKNet.yaml` | LSKNet (Large Selective Kernel Network) Backbone | Uses large selective kernels and spatial selection to adjust the receptive field for long-range context and small objects | Small-object detection and remote sensing |
+| `yolov11-LSNet.yaml` | LSNet (Lightweight Backbone) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-LWGANet.yaml` | LWGANet (Light-Weight Group Attention Network) Backbone | Uses LWGANet’s lightweight group attention to model features across scales efficiently | Lightweight detection of small objects in remote sensing imagery |
+| `yolov11-MAFPN.yaml` | MAFPN (Multi‑Branch Auxiliary Feature Pyramid Network) Neck module | In YOLOv11, uses MAFPN’s Superficial Assisted Fusion (SAF) to preserve shallow details and Advanced Assisted Fusion (AAF) to combine them with higher-level features across scales | Complex scenes with objects of different sizes |
+| `yolov11-MALA.yaml` | MALA (Magnitude-Aware Linear Attention) module | Uses query magnitude to approximate the attention distribution of softmax while retaining the O(N) complexity of linear attention | Small objects in complex scenes with a wide range of object sizes |
 | `yolov11-Mamba-v10Detect.yaml` / `yolov11-Mamba.yaml` / `yolov11-MambaOut.yaml` | Mamba (Multi-Scale Attention Module) | Enhances multi-scale feature fusion | Multi-scale object detection |
 | `yolov11-MASF.yaml` | MASF (Multi-Scale Adaptive Feature) | Enhances multi-scale feature fusion | Multi-scale object detection |
-| `yolov11-MaxViT.yaml` | MaxViT Backbone | Adopts the MaxViT structure to capture both detailed and global context features | Multi-scale complex scene object detection |
-| `yolov11-MLLA.yaml` | MLLA (Multi-Level Lightweight Attention) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-MobileNetv1.yaml` / `yolov11-MobileNetv2.yaml` / `yolov11-MobileNetv3.yaml` / `yolov11-MobileNetv4.yaml` | MobileNetv1~4 (Lightweight Backbone) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-MobileOne.yaml` | MobileOne series Backbone/variant | Ultra-lightweight, low-computation deployment | Mobile devices/Edge deployment |
-| `yolov11-MobileViTv1.yaml` / `yolov11-MobileViTv2.yaml` | MobileViT (Lightweight Backbone Network) | Lightweight design, improves efficiency | Mobile/Lightweight scenarios |
-| `yolov11-MogaNet.yaml` | MogaNet module | Utilizes MogaNet's channel aggregation design to enhance channel feature interaction and efficiency, strengthening representation capability in the YOLOv8 Backbone | High-performance and lightweight object detection |
-| `yolov11-MSPANet.yaml` | MSPANet (Multi-Scale Pyramid Attention Network) Backbone | Introduces MSPANet multi-scale pyramid attention to enhance multi-scale context representation | Complex scenarios/Multi-scale targets |
-| `yolov11-MultiOrderGatedAggregation-CCFM.yaml` | Multi-Order Gated Aggregation module + CCFM module | Introduces Multi-Order Gated Aggregation mechanism to strengthen channel and spatial feature interaction, leveraging multi-order feature sequences and gated learning to improve representation capability | Complex scenarios and fine-grained object detection |
-| `yolov11-NextViT.yaml` | NextViT Backbone | Combines CNN and Transformer components in NextViT to balance local convolution details and global attention modeling, enhancing feature representation | Complex scenarios and fine-grained object detection |
-| `yolov11-NFNet.yaml` | NFNet (Normalizer-Free Network) Backbone | Utilizes NFNet to improve training stability and feature extraction capability | High-resolution and performance-sensitive object detection tasks |
-| `yolov11-OREPA-C2PSA-DAT-v10Detect.yaml` | OREPA (Re-parameterized Attention) + CCFM + C2PSA/DAT composite attention | Strengthens channel/position interaction and cross-layer fusion | Complex backgrounds/Multi-object scenarios |
-| `yolov11-OREPA.yaml` / `yolov11-OREPA-v10Detect.yaml` | OREPA (Re-parameterized Attention) | Improves representation flow and inference efficiency | Medium-large models requiring stronger representation capability |
-| `yolov11-OrthoNet.yaml` | OrthoNet Backbone | Adopts OrthoNet orthogonal convolutional network architecture, using orthogonal filters to enhance feature independence and diversity, improving generalization and detail capture capability | Complex scenarios and fine-grained object detection |
+| `yolov11-MaxViT.yaml` | MaxViT Backbone | Uses MaxViT to capture fine details and global context | Multi-scale detection in complex scenes |
+| `yolov11-MLLA.yaml` | MLLA (Multi-Level Lightweight Attention) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-MobileNetv1.yaml` / `yolov11-MobileNetv2.yaml` / `yolov11-MobileNetv3.yaml` / `yolov11-MobileNetv4.yaml` | MobileNetv1~4 (Lightweight Backbone) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-MobileOne.yaml` | MobileOne series Backbone/variant | Keeps computation low for deployment on limited hardware | Mobile and edge deployment |
+| `yolov11-MobileViTv1.yaml` / `yolov11-MobileViTv2.yaml` | MobileViT (Lightweight Backbone Network) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-MogaNet.yaml` | MogaNet module | Uses MogaNet’s channel aggregation in the YOLOv8 backbone to exchange information efficiently across channels | Fast, lightweight object detection |
+| `yolov11-MSPANet.yaml` | MSPANet (Multi-Scale Pyramid Attention Network) Backbone | Uses pyramid attention to capture context at multiple scales | Objects of different sizes in complex scenes |
+| `yolov11-MultiOrderGatedAggregation-CCFM.yaml` | Multi-Order Gated Aggregation module + CCFM module | Uses multi-order gated aggregation to model interactions between channels and spatial features | Fine-grained detection in complex scenes |
+| `yolov11-NextViT.yaml` | NextViT Backbone | Combines local CNN features and global Transformer attention in NextViT | Fine-grained detection in complex scenes |
+| `yolov11-NFNet.yaml` | NFNet (Normalizer-Free Network) Backbone | Uses NFNet to stabilize training and improve feature extraction | High-resolution detection with tight performance requirements |
+| `yolov11-OREPA-C2PSA-DAT-v10Detect.yaml` | OREPA (Re-parameterized Attention) + CCFM + C2PSA/DAT composite attention | Strengthens channel/position interaction and cross-layer fusion | Multiple objects against cluttered backgrounds |
+| `yolov11-OREPA.yaml` / `yolov11-OREPA-v10Detect.yaml` | OREPA (Re-parameterized Attention) | Improves feature flow and inference efficiency | Medium and large models that need richer features |
+| `yolov11-OrthoNet.yaml` | OrthoNet Backbone | Uses orthogonal filters to learn diverse, independent features for better generalization and finer detail | Fine-grained detection in complex scenes |
 | `yolov11-OverLoCK.yaml` | OverLoCK (Cross-Level Attention Module) | Enhances cross-level feature fusion | Multi-scale object detection |
-| `yolov11-PKINet.yaml` | PKINet (Position Key Interaction Network) | Enhances position interaction representation | Complex backgrounds, multi-object scenarios |
-| `yolov11-PolaFormer.yaml` | PolaFormer (Polarized Self‑Attention Transformer) Backbone | Adopts PolaFormer, combining polarized attention and Transformer structure to enhance local and global semantic perception and interaction | Complex backgrounds / Multi-object scenarios |
-| `yolov11-PoolFormer.yaml` / `yolov11-PoolFormerv2.yaml` | PoolFormerv1 / v2 (Lightweight Pooling Transformer) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-pst.yaml` | PST (Pyramid Sparse Transformer) | Improves multi-scale feature fusion and global context modeling efficiency | Complex backgrounds, multi-object scenarios |
-| `yolov11-PVTv2.yaml` | PVTv2 (Pyramid Vision Transformer v2) Backbone module | Adopts the PVTv2 pyramid vision Transformer structure to enhance multi-scale self-attention feature extraction and global context modeling capabilities in YOLOv11 | High precision and multi-scale complex scenarios |
-| `yolov11-QARepVGG.yaml` | QARepVGG (Quantized Re-parameterized VGG) | Strong training, simplified inference | Requires deployment efficiency while maintaining high representation capability |
-| `yolov11-RandFormer.yaml` | RandFormer (Random Attention Transformer) | Improves global context modeling and efficiency | Complex backgrounds, multi-object scenarios |
-| `yolov11-RAVLT.yaml` | RAVLT (Rank-Augmented Vision Linear Transformer) Backbone | Adopts the RAVLT architecture and introduces the RALA (Rank-Augmented Linear Attention) mechanism, improving the rank and representation capability of feature matrices while maintaining the computational efficiency of linear attention, better modeling spatial features and global context | Small object and complex background detection tasks |
-| `yolov11-RDNet.yaml` | RDNet (Revitalized Dense Network) Backbone Module | Adopts the RDNet architecture (improved from DenseNet), enhancing dense concatenation mechanisms and channel expansion strategies to improve feature reuse and representation capability, strengthening multi-layer feature fusion and representation efficiency | Lightweight and high-precision object detection |
-| `yolov11-RepGFPN.yaml` | RepGFPN (Re-parameterized Feature Pyramid Network) | Improves the representation capability of the feature pyramid | Complex scenes / Multi-scale objects |
-| `yolov11-RepLKNet.yaml` | RepLKNet (Re-parameterized Large Kernel Network) | Strong training, simplified inference | Requires deployment efficiency while maintaining high representation capability |
-| `yolov11-RepVGG.yaml` | RepVGG (Re-parameterized VGG) | Multi-branch during training, merged into a single convolution for inference, balancing accuracy and speed | Scenarios requiring both training accuracy and inference efficiency |
-| `yolov11-RepViT.yaml` | RepViT Backbone | Combines Rep and ViT for feature extraction | Tasks requiring efficient feature extraction |
+| `yolov11-PKINet.yaml` | PKINet (Position Key Interaction Network) | Enhances position interaction representation | Multiple objects against cluttered backgrounds |
+| `yolov11-PolaFormer.yaml` | PolaFormer (Polarized Self‑Attention Transformer) Backbone | Combines polarized attention with a Transformer to connect local and global semantic features | Multiple objects against cluttered backgrounds |
+| `yolov11-PoolFormer.yaml` / `yolov11-PoolFormerv2.yaml` | PoolFormerv1 / v2 (Lightweight Pooling Transformer) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-pst.yaml` | PST (Pyramid Sparse Transformer) | Improves multi-scale feature fusion and global context modeling efficiency | Multiple objects against cluttered backgrounds |
+| `yolov11-PVTv2.yaml` | PVTv2 (Pyramid Vision Transformer v2) Backbone module | Uses the PVTv2 pyramid architecture in YOLOv11 for multi-scale self-attention and global context modeling | Precise detection across multiple scales in complex scenes |
+| `yolov11-QARepVGG.yaml` | QARepVGG (Quantized Re-parameterized VGG) | Learns rich features during training and simplifies inference | Efficient deployment while retaining rich features |
+| `yolov11-RandFormer.yaml` | RandFormer (Random Attention Transformer) | Improves global context modeling and efficiency | Multiple objects against cluttered backgrounds |
+| `yolov11-RAVLT.yaml` | RAVLT (Rank-Augmented Vision Linear Transformer) Backbone | Uses rank-augmented linear attention (RALA) to increase the rank of feature matrices and capture spatial detail and global context efficiently | Small-object detection against cluttered backgrounds |
+| `yolov11-RDNet.yaml` | RDNet (Revitalized Dense Network) Backbone Module | Builds on DenseNet with dense connections and channel expansion to reuse and fuse features across layers | High-accuracy detection with lightweight models |
+| `yolov11-RepGFPN.yaml` | RepGFPN (Re-parameterized Feature Pyramid Network) | Improves the representation capability of the feature pyramid | Objects of different sizes in complex scenes |
+| `yolov11-RepLKNet.yaml` | RepLKNet (Re-parameterized Large Kernel Network) | Learns rich features during training and simplifies inference | Efficient deployment while retaining rich features |
+| `yolov11-RepVGG.yaml` | RepVGG (Re-parameterized VGG) | Trains multiple branches and fuses them into a single convolution for efficient inference | Balancing training accuracy and inference efficiency |
+| `yolov11-RepViT.yaml` | RepViT Backbone | Combines Rep and ViT for feature extraction | Efficient feature extraction |
 | `yolov11-ResNet.yaml` | ResNet Backbone | Enhances feature extraction for classification tasks | Basic object detection |
-| `yolov11-ResNet_MoE.yaml` | ResNet_MoE (Mixture of Experts) | Improves model capacity and representation capability | Complex backgrounds, multi-object scenarios |
-| `yolov11-RevCol.yaml` | RevCol (Reversible Column Network) Backbone Module | Adopts the RevCol reversible column network architecture, utilizing multiple column subnetworks and multi-level reversible connections to establish reversible feature transmission. This allows features to gradually decouple within the network while preserving information, enhancing multi-scale feature modeling and memory efficiency | Small object and complex background detection tasks |
-| `yolov11-RFAConv.yaml` | RFAConv (Re-parameterized Attention Convolution) | Improves representation flow and inference efficiency | Medium-large models requiring stronger representation capability |
-| `yolov11-RMT.yaml` | RMT (Retentive Networks Meet Vision Transformers) Backbone | Adopts the RMT vision Transformer architecture, combining the RetNet retention mechanism with Vision Transformer. Through the spatial decay matrix, it introduces explicit spatial priors and reduces global modeling computation, enhancing long-range feature modeling and global context understanding capabilities | Complex scenarios / Multi-scale targets |
-| `yolov11-SBCFormer.yaml` | SBCFormer (Single-Board-Computer Former) Backbone | Adopts the SBCFormer CNN-ViT hybrid architecture, balancing local and global feature modeling while maintaining low computational cost | Mobile devices / Edge deployment |
-| `yolov11-SFSCNet.yaml` | SFSCNet (Spatial Frequency Selection Convolution Network) | Improves feature representation and flow capability | Complex backgrounds, multi-object scenarios |
-| `yolov11-SGFormer.yaml` | SGFormer (Sparse Global Attention Transformer) | Improves global context modeling and efficiency | Complex backgrounds, multi-object scenarios |
-| `yolov11-ShuffleNetv2.yaml` | ShuffleNetv2 Backbone | Lightweight ShuffleNetv2 feature extraction | Mobile devices / Edge deployment |
-| `yolov11-SimRepCSP.yaml` | SimRepCSP (Simple Re-parameterized Cross Stage Partial) Backbone | Adopts the SimRepCSP structure, combining CSP (Cross Stage Partial) feature partitioning mechanism with Structural Re-parameterization convolution. During training, multi-branch convolution is used to learn richer features, and during inference, it is merged into a single convolution to reduce computation and improve inference speed | Mobile devices / Edge deployment |
-| `yolov11-SlabPVTv2.yaml` | SlabPVTv2 (Lightweight Pyramid Vision Transformer) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-SlabSwinTransformer.yaml` | SlabSwinTransformer (Lightweight Swin Transformer) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-SlimNeck.yaml` | SlimNeck (Lightweight Neck Design) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-SMT.yaml` | SMT (Sparse Mixed Transformer) | Improves global context modeling and efficiency | Complex backgrounds, multi-object scenarios |
-| `yolov11-sn2.yaml` | SN² Architecture | Enhances multi-scale feature fusion and efficient convolution design, improving performance on small objects and complex scenes | Complex backgrounds / Multi-object scenarios / Multi-scale targets / Small objects |
-| `yolov11-SoftHGNN.yaml` | SoftHGNN (Soft Hyper Graph Neural Network) | Models high-level semantic relationships and enhances multi-scale feature reallocation and fusion | Complex backgrounds, multi-object scenarios |
-| `yolov11-SPANet.yaml` | SPANet (Spatial Attention Network) | Combines spatial attention to improve representation capability | Complex backgrounds, multi-object scenarios |
-| `yolov11-StarNet.yaml` | StarNet Backbone | Combines StarNet | Tasks requiring strong attention mechanisms |
-| `yolov11-StripMLPNet.yaml` | StripMLPNet (Strip MLP Network) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-StripNet-sn2.yaml` | StripNet-sn2 (Strip Backbone Network) | Strip convolution reduces computation, enhances multi-scale feature fusion, maintains lightweight design and improves small object detection capability | Mobile / lightweight scenarios / Small objects / Multi-scale targets |
-| `yolov11-StripNet.yaml` | StripNet Backbone | Strip convolution reduces computation, enhances multi-scale feature fusion | Mobile devices / Lightweight scenarios |
-| `yolov11-STViT.yaml` / `yolov11-STViT-CCFM.yaml` | STViT-CCFM (Lightweight Transformer + CCFM) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-SwiftFormer.yaml` | SwiftFormer Backbone | Adopts the SwiftFormer lightweight vision Transformer architecture to replace traditional self-attention computation, reducing computational complexity while maintaining global feature modeling capability | Mobile devices / Lightweight scenarios |
-| `yolov11-SwinTransformerv1.yaml` / `yolov11-SwinTransformerv2.yaml` | Swin Transformer v1 / v2 Backbone | Adopts the improved Swin Transformer v1 / v2 architecture to enhance multi-scale feature modeling and global context understanding capabilities | High precision and multi-scale complex scenarios |
-| `yolov11-TransNeXt.yaml` | TransNeXt (Aggregated Attention + Convolutional GLU) | Introduces Aggregated Attention to enhance global perception + Convolutional GLU to strengthen local feature modeling | Complex backgrounds / Multi-object scenes / Multi-scale targets |
-| `yolov11-TransXNet.yaml` | TransXNet (D‑Mixer + MS-FFN) | Dynamically captures global + local features (IDConv + OSRA) + multi-scale fusion to enhance representation capability | Complex backgrounds / Multi-object scenes / Multi-scale targets |
-| `yolov11-UniNeXt-CCFM.yaml` | UniNeXt-CCFM (Universal Backbone + CCFM) | High-dimensional feature fusion + local and global feature modeling + consistently improves performance of various STMs | Complex backgrounds / Multi-object scenes / Multi-scale targets |
-| `yolov11-VAN.yaml` | VAN (Visual Attention Network) | Combines channel attention and global context modeling | Complex backgrounds, multi-object scenarios |
-| `yolov11-VanillaNet.yaml` | VanillaNet (Minimalist Network) | Uses `VanillaNet` as the backbone, pursuing the simplest architecture | Scenarios requiring easy deployment/debugging |
-| `yolov11-VGG.yaml` | VGG (Visual Geometry Group Network) Backbone | Adopts the classic VGG convolutional neural network, utilizing multiple layers of 3×3 convolutions and deep stacking structures to extract image features, enhancing feature representation while maintaining a simple structure | Basic object detection |
-| `yolov11-vHeat.yaml` | vHeat (Lightweight Backbone) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-WTConvNeXt.yaml` | WTConvNeXt (Weighted Convolution + ConvNeXt Hybrid) | Combines local convolution and global attention | Complex backgrounds, multi-object scenarios |
-| `yolov11-DiT-C3k2-WTConv-CCFM-pose.yaml` / `yolov11-C2PSA-DiT-C3k2-WTConv-CCFM-pose.yaml` | C2PSA-DiT-C3k2-WTConv-CCFM (Lightweight Pose Estimation Model) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-C2PSA-MSDA-pose.yaml` / `yolov11-C2PSA-MSDA-CCFM-pose.yaml` | C2PSA + MSDA + CCFM (Cross-Scale Feature Fusion Module) Backbone | Adopts C2PSA-MSDA attention structure + CCFM feature fusion to enhance keypoint localization and small object recognition capabilities | Small object detection |
-| `yolov11-CoordConv-BiFPN-pose.yaml` | CoordConv-BiFPN (Lightweight Pose Estimation Model) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-C3k2-FasterBlock-C2PSA-SENetV2-CCFM-pose.yaml` | C3k2 + FasterBlock + C2PSA + CCFM | Combines C3k2-FasterBlock with C2PSA-SENetV2 and CCFM feature fusion | High-performance and lightweight object detection |
-| `yolov11-EfficientViM-CCFM-pose.yaml` | EfficientViM-CCFM (Lightweight Pose Estimation Model) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-FasterNet-CCFM-pose.yaml` | FasterNet-CCFM (Lightweight Pose Estimation Model) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-GroupMixFormer-pose.yaml` | GroupMixFormer (Lightweight Pose Estimation Model) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-GSConv-BiFPN-pose.yaml` | GSConv-BiFPN (Lightweight Pose Estimation Model) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-LightHGNetV2-l-CCFM-pose.yaml` | LightHGNetV2-l-CCFM (Lightweight Pose Estimation Model) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-LSNet-CCFM-pose.yaml` | LSNet-CCFM (Lightweight Pose Estimation Model) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-MobileOne-BiFPN-Lite-g-pose.yaml` / `yolov11-MobileOne-BiFPN-Lite-g-ipose.yaml` | MobileOne-BiFPN-Lite-g (Lightweight Pose Estimation Model) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-PartialNet-CCFM-pose.yaml` | PartialNet + CCFM (Cross-Scale Feature Fusion Module) | Combines PartialNet Backbone with CCFM feature fusion mechanism, enhancing multi-scale and detailed feature representation through PartialNet's segmented feature processing and CCFM's cross-channel fusion | Complex backgrounds / Multi-scale targets |
-| `yolov11-SHViT-CCFM-pose.yaml` | SHViT + CCFM module | Enhances feature representation through SHViT's hybrid local and global attention mechanism, combined with CCFM to strengthen cross-channel fusion | Small object detection |
-| `yolov11-SlimNeck-BiFPN-pose.yaml` | SlimNeck-BiFPN (Lightweight Pose Estimation Model) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-SwinTransformer-C2PSA-DAT-pose.yaml` | SwinTransformer-C2PSA-DAT (Lightweight Pose Estimation Model) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-SwinTransformer-DiT-pose.yaml` | SwinTransformer-DiT (Lightweight Pose Estimation Model) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-UPA-pose.yaml` | UPA (Upsample‑Anything) module | Combines UPA (Upsample‑Anything_Pytorch) feature upsampling mechanism, using a lightweight upsampling strategy to enhance spatial details of low-resolution features to high-resolution outputs | Scenarios requiring fine-grained features |
-| `yolov11-vHeat_MoE-CCFM-pose.yaml` | vHeat_MoE (Mixture of Experts) + CCFM (Cross-Scale Feature Fusion Module) | Enhances model capacity and representation capability | Complex backgrounds / Multi-object scenarios |
-| `yolov11-C3k2-FasterBlock-seg.yaml` | C3k2 + FasterBlock Backbone | Combines C3k2 with FasterBlock | Tasks requiring efficient feature extraction |
-| `yolov11-C3k2-RepVGG-CCFM-seg.yaml` / `yolov11-C3k2-RepVGG-seg.yaml` | C3k2-RepVGG(-CCFM) (Lightweight Instance Segmentation Model) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-C3k2-SAConv-seg.yaml` | C3k2-SAConv (Lightweight Instance Segmentation Model) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-C3k2-WTConv-CCFM-seg.yaml` | C3k2-WTConv-CCFM (Lightweight Instance Segmentation Model) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-Haar-seg.yaml` | Haar (Lightweight Backbone) | Lightweight design, improves efficiency | Mobile / lightweight scenarios |
-| `yolov11-AIFI-CCFM.yaml` / `yolov11-AIFI-CCFM-rtmopose.yaml` | AIFI + CCFM | Combine within-scale and cross-scale features for detection or pose | Pedestrians at varying distances and human pose |
+| `yolov11-ResNet_MoE.yaml` | ResNet_MoE (Mixture of Experts) | Improves model capacity and representation capability | Multiple objects against cluttered backgrounds |
+| `yolov11-RevCol.yaml` | RevCol (Reversible Column Network) Backbone Module | Uses reversible connections between multiple columns to separate features gradually while preserving information and reducing memory use | Small-object detection against cluttered backgrounds |
+| `yolov11-RFAConv.yaml` | RFAConv (Re-parameterized Attention Convolution) | Improves feature flow and inference efficiency | Medium and large models that need richer features |
+| `yolov11-RMT.yaml` | RMT (Retentive Networks Meet Vision Transformers) Backbone | Combines RetNet retention with a vision Transformer. A spatial decay matrix encodes spatial priors and reduces the cost of modeling long-range dependencies | Objects of different sizes in complex scenes |
+| `yolov11-SBCFormer.yaml` | SBCFormer (Single-Board-Computer Former) Backbone | Combines a CNN and a vision Transformer to capture local and global features at low cost | Mobile and edge deployment |
+| `yolov11-SFSCNet.yaml` | SFSCNet (Spatial Frequency Selection Convolution Network) | Improves feature representation and flow capability | Multiple objects against cluttered backgrounds |
+| `yolov11-SGFormer.yaml` | SGFormer (Sparse Global Attention Transformer) | Improves global context modeling and efficiency | Multiple objects against cluttered backgrounds |
+| `yolov11-ShuffleNetv2.yaml` | ShuffleNetv2 Backbone | Lightweight ShuffleNetv2 feature extraction | Mobile and edge deployment |
+| `yolov11-SimRepCSP.yaml` | SimRepCSP (Simple Re-parameterized Cross Stage Partial) Backbone | Combines CSP feature partitioning with structural reparameterization. Multiple training branches fuse into a single convolution for faster inference | Mobile and edge deployment |
+| `yolov11-SlabPVTv2.yaml` | SlabPVTv2 (Lightweight Pyramid Vision Transformer) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-SlabSwinTransformer.yaml` | SlabSwinTransformer (Lightweight Swin Transformer) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-SlimNeck.yaml` | SlimNeck (Lightweight Neck Design) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-SMT.yaml` | SMT (Sparse Mixed Transformer) | Improves global context modeling and efficiency | Multiple objects against cluttered backgrounds |
+| `yolov11-sn2.yaml` | SN² architecture | Combines multi-scale feature fusion with efficient convolutions to detect small objects in complex scenes | Small objects in crowded scenes with varying scales and complex backgrounds |
+| `yolov11-SoftHGNN.yaml` | SoftHGNN (Soft Hyper Graph Neural Network) | Models high-level semantic relationships and enhances multi-scale feature reallocation and fusion | Multiple objects against cluttered backgrounds |
+| `yolov11-SPANet.yaml` | SPANet (Spatial Attention Network) | Combines spatial attention to improve representation capability | Multiple objects against cluttered backgrounds |
+| `yolov11-StarNet.yaml` | StarNet Backbone | Combines StarNet | Tasks that rely heavily on attention |
+| `yolov11-StripMLPNet.yaml` | StripMLPNet (Strip MLP Network) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-StripNet-sn2.yaml` | StripNet-sn2 (Strip Backbone Network) | Uses strip convolutions to reduce computation and improve multi-scale fusion for small-object detection | Small objects and varied object sizes on mobile devices |
+| `yolov11-StripNet.yaml` | StripNet Backbone | Strip convolution reduces computation, enhances multi-scale feature fusion | Lightweight models for mobile devices |
+| `yolov11-STViT.yaml` / `yolov11-STViT-CCFM.yaml` | STViT-CCFM (Lightweight Transformer + CCFM) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-SwiftFormer.yaml` | SwiftFormer Backbone | Uses SwiftFormer’s lightweight attention to reduce computation while preserving global context | Lightweight models for mobile devices |
+| `yolov11-SwinTransformerv1.yaml` / `yolov11-SwinTransformerv2.yaml` | Swin Transformer v1 / v2 Backbone | Uses Swin Transformer v1 or v2 to capture features across scales and model global context | Precise detection across multiple scales in complex scenes |
+| `yolov11-TransNeXt.yaml` | TransNeXt (Aggregated Attention + Convolutional GLU) | Uses aggregated attention for global context and a convolutional GLU for local features | Crowded scenes with cluttered backgrounds and objects at multiple scales |
+| `yolov11-TransXNet.yaml` | TransXNet (D‑Mixer + MS-FFN) | Combines IDConv and OSRA with multi-scale fusion to capture global and local features dynamically | Crowded scenes with cluttered backgrounds and objects at multiple scales |
+| `yolov11-UniNeXt-CCFM.yaml` | UniNeXt-CCFM (Universal Backbone + CCFM) | Fuses high-dimensional features and models local and global patterns to improve performance across STMs | Crowded scenes with cluttered backgrounds and objects at multiple scales |
+| `yolov11-VAN.yaml` | VAN (Visual Attention Network) | Combines channel attention and global context modeling | Multiple objects against cluttered backgrounds |
+| `yolov11-VanillaNet.yaml` | VanillaNet (Minimalist Network) | Uses `VanillaNet` to simplify the backbone | Models that need to be easy to deploy and debug |
+| `yolov11-VGG.yaml` | VGG (Visual Geometry Group Network) Backbone | Stacks 3×3 convolutions to learn richer image features with a simple architecture | Basic object detection |
+| `yolov11-vHeat.yaml` | vHeat (Lightweight Backbone) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-WTConvNeXt.yaml` | WTConvNeXt (Weighted Convolution + ConvNeXt Hybrid) | Combines local convolution and global attention | Multiple objects against cluttered backgrounds |
+| `yolov11-DiT-C3k2-WTConv-CCFM-pose.yaml` / `yolov11-C2PSA-DiT-C3k2-WTConv-CCFM-pose.yaml` | C2PSA-DiT-C3k2-WTConv-CCFM (lightweight pose estimation model) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-C2PSA-MSDA-pose.yaml` / `yolov11-C2PSA-MSDA-CCFM-pose.yaml` | C2PSA + MSDA + CCFM (Cross-Scale Feature Fusion Module) Backbone | Combines C2PSA-MSDA attention with CCFM fusion to localize keypoints and recognize small objects | Small object detection |
+| `yolov11-CoordConv-BiFPN-pose.yaml` | CoordConv-BiFPN (lightweight pose estimation model) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-C3k2-FasterBlock-C2PSA-SENetV2-CCFM-pose.yaml` | C3k2 + FasterBlock + C2PSA + CCFM | Combines C3k2-FasterBlock with C2PSA-SENetV2 and CCFM feature fusion | Fast, lightweight object detection |
+| `yolov11-EfficientViM-CCFM-pose.yaml` | EfficientViM-CCFM (lightweight pose estimation model) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-FasterNet-CCFM-pose.yaml` | FasterNet-CCFM (lightweight pose estimation model) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-GroupMixFormer-pose.yaml` | GroupMixFormer (lightweight pose estimation model) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-GSConv-BiFPN-pose.yaml` | GSConv-BiFPN (lightweight pose estimation model) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-LightHGNetV2-l-CCFM-pose.yaml` | LightHGNetV2-l-CCFM (lightweight pose estimation model) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-LSNet-CCFM-pose.yaml` | LSNet-CCFM (lightweight pose estimation model) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-MobileOne-BiFPN-Lite-g-pose.yaml` / `yolov11-MobileOne-BiFPN-Lite-g-ipose.yaml` | MobileOne-BiFPN-Lite-g (lightweight pose estimation model) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-PartialNet-CCFM-pose.yaml` | PartialNet + CCFM (Cross-Scale Feature Fusion Module) | Combines PartialNet’s partial feature processing with CCFM’s cross-channel fusion to retain fine details across scales | Objects of varying sizes against cluttered backgrounds |
+| `yolov11-SHViT-CCFM-pose.yaml` | SHViT + CCFM module | Combines SHViT’s local and global attention with CCFM to fuse information across channels | Small object detection |
+| `yolov11-SlimNeck-BiFPN-pose.yaml` | SlimNeck-BiFPN (lightweight pose estimation model) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-SwinTransformer-C2PSA-DAT-pose.yaml` | SwinTransformer-C2PSA-DAT (lightweight pose estimation model) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-SwinTransformer-DiT-pose.yaml` | SwinTransformer-DiT (lightweight pose estimation model) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-UPA-pose.yaml` | UPA (Upsample‑Anything) module | Uses lightweight UPA upsampling to recover spatial details from low-resolution features | Tasks that rely on fine-grained features |
+| `yolov11-vHeat_MoE-CCFM-pose.yaml` | vHeat_MoE (Mixture of Experts) + CCFM (Cross-Scale Feature Fusion Module) | Enhances model capacity and representation capability | Multiple objects against cluttered backgrounds |
+| `yolov11-C3k2-FasterBlock-seg.yaml` | C3k2 + FasterBlock Backbone | Combines C3k2 with FasterBlock | Efficient feature extraction |
+| `yolov11-C3k2-RepVGG-CCFM-seg.yaml` / `yolov11-C3k2-RepVGG-seg.yaml` | C3k2-RepVGG(-CCFM) (Lightweight Instance Segmentation Model) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-C3k2-SAConv-seg.yaml` | C3k2-SAConv (Lightweight Instance Segmentation Model) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-C3k2-WTConv-CCFM-seg.yaml` | C3k2-WTConv-CCFM (Lightweight Instance Segmentation Model) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-Haar-seg.yaml` | Haar (Lightweight Backbone) | Uses a lightweight design to improve efficiency | Lightweight models for mobile devices |
+| `yolov11-AIFI-CCFM.yaml` / `yolov11-AIFI-CCFM-rtmopose.yaml` | AIFI + CCFM | Combine within-scale and cross-scale features for detection or pose | Pedestrian detection at different distances and human pose estimation |
 | `yolov11-BinaryAttention.yaml` | C2PBA attention | Compare attention implementations. Binary deployment is unverified | Attention studies and latency comparisons |
-| `yolov11-CPUBone_AttnRes.yaml` | CPUBone + AttnRes | Change the backbone and how features are combined across layers | Industrial PCs and CPU video detection |
+| `yolov11-CPUBone_AttnRes.yaml` | CPUBone + AttnRes | Change the backbone and how features are combined across layers | Industrial PCs and real-time video detection on CPU |
 | `yolov11-rtmopose.yaml` / `yolov11-rtmpose.yaml` / `yolov11-pose26.yaml` | Pose head variants | Compare localization errors on the same keypoint labels | Sports and human pose analysis |
 | `yolov11-HierMamba-pose.yaml` / `yolov11-WaveFormer-pose.yaml` | MambaNeXt / WaveFormer | Compare context and fine detail in keypoint localization | Overlapping limbs and occluded joints |
-| `yolov11-FasterNet-pose.yaml` / `yolov11-MicroViTv2-pose.yaml` / `yolov11-RepNeXt-pose.yaml` | Alternative lightweight backbones | Compare latency and keypoint accuracy at a fixed resolution | Edge devices and action recognition preprocessing |
+| `yolov11-FasterNet-pose.yaml` / `yolov11-MicroViTv2-pose.yaml` / `yolov11-RepNeXt-pose.yaml` | Alternative lightweight backbones | Compare latency and keypoint accuracy at a fixed resolution | Edge devices and preprocessing for action recognition |
 
 ### YOLOv12 Series
-| Model Name | Improved Module / Architecture (Summary) | Improvements over Original YOLO | Strengths & Application Scenarios |
+| Model Name | Module or Architecture Change | Improvements over the Original YOLO | Typical Applications |
 | ------------------------------------------------ | ---------------------------------------------------------------------: | ----------------------------------------- | -------------------------------------- |
 | `yolov12.yaml` | Standard YOLOv12 | Standard YOLOv12 | General object detection |
-| `yolov12-ASF.yaml` | ASF (Adaptive Fusion/Attention) | Improves multi-scale fusion and background suppression | Complex backgrounds / Small objects |
-| `yolov12-CCFM.yaml` | CCFM (Cross-Channel Feature Fusion Module) | Improves multi-channel cross-layer fusion, enhances representation quality | Complex backgrounds, multi-object scenarios |
-| `yolov12-hyper.yaml` | hyper (Hyperparameter or Special Structure Integration) | Model architecture/training strategy adjustment to improve stability | Specific dataset optimization |
-| `yolov12-MAFPN.yaml` | MAFPN (Multi‑Branch Auxiliary Feature Pyramid Network) Neck module | Adopts the MAFPN multi-branch auxiliary pyramid feature fusion design in YOLOv12, using Superficial Assisted Fusion (SAF) to strengthen shallow detail transmission and Advanced Assisted Fusion (AAF) to deepen multi-scale feature fusion, comprehensively combining high/low-level semantics and detail information | Multi-scale complex scenarios |
-| `yolov12-ShuffleAttention-CCFM.yaml` | ShuffleAttention + CCFM | Lightweight attention enhances channel/position interaction | Mobile / lightweight scenarios |
-| `yolov12-UniRepLKNet.yaml` | UniRepLKNet (Universal Perception Large‑Kernel ConvNet) Backbone Module | Adopts UniRepLKNet as the YOLOv12 Backbone, utilizing large-kernel convolution design and structural re-parameterization strategy to capture extensive spatial context information while maintaining efficient computation and strong representation capability | Multi-scale complex scenarios |
-| `yolov12-EMOv2-CCFM-pose.yaml` | EMOv2 + CCFM + pose head | Combines context awareness and pose estimation | Human/animal pose estimation |
+| `yolov12-ASF.yaml` | ASF (Adaptive Fusion/Attention) | Improves multi-scale fusion and background suppression | Small objects against cluttered backgrounds |
+| `yolov12-CCFM.yaml` | CCFM (Cross-Channel Feature Fusion Module) | Combines information across channels and layers to produce richer features | Multiple objects against cluttered backgrounds |
+| `yolov12-hyper.yaml` | hyper (Hyperparameter or Special Structure Integration) | Adjusts the architecture or training strategy to improve stability | Tuning for a particular dataset |
+| `yolov12-MAFPN.yaml` | MAFPN (Multi‑Branch Auxiliary Feature Pyramid Network) Neck module | In YOLOv12, uses MAFPN’s Superficial Assisted Fusion (SAF) to preserve shallow details and Advanced Assisted Fusion (AAF) to combine them with higher-level features across scales | Complex scenes with objects of different sizes |
+| `yolov12-ShuffleAttention-CCFM.yaml` | ShuffleAttention + CCFM | Lightweight attention enhances channel/position interaction | Lightweight models for mobile devices |
+| `yolov12-UniRepLKNet.yaml` | UniRepLKNet (Universal Perception Large‑Kernel ConvNet) Backbone Module | Uses UniRepLKNet as the YOLOv12 backbone. Large kernels and structural reparameterization capture broad spatial context efficiently | Complex scenes with objects of different sizes |
+| `yolov12-EMOv2-CCFM-pose.yaml` | EMOv2 + CCFM + pose head | Combines context awareness and pose estimation | Human and animal pose estimation |
 | `yolov12-TransXNet-CCFM-pose.yaml` | TransXNet + CCFM + pose head | Combines Transformer and pose estimation | High-accuracy pose estimation |
-| `yolov12-MobileNetv4-CCFM-seg.yaml` | MobileNetv4 + CCFM + segmentation head | Combines lightweight design and instance segmentation | Mobile / instance segmentation |
-| `yolov12-MobileNetv4-ShuffleAttention-seg.yaml` | MobileNetv4 + ShuffleAttention + segmentation head | Combines lightweight attention and instance segmentation | Mobile / lightweight instance segmentation |
-| `yolov12-UNetv2-seg.yaml` / `yolov12-UNetv2-CCFM-seg.yaml` | UNetv2 + CCFM | Combines the UNetv2 encoder-decoder structure with the CCFM (Cross-Scale Feature Fusion Module) for cross-channel feature fusion | Complex backgrounds |
-| `yolov12-UNetv2-ShuffleAttention-seg.yaml` | UNetv2 + ShuffleAttention | Combines the UNetv2 encoder-decoder structure with ShuffleAttention lightweight channel/spatial interactive attention, enhancing multi-scale semantic representation and context interaction | Mobile devices / Lightweight instance segmentation |
+| `yolov12-MobileNetv4-CCFM-seg.yaml` | MobileNetv4 + CCFM + segmentation head | Combines lightweight design and instance segmentation | Instance segmentation on mobile devices |
+| `yolov12-MobileNetv4-ShuffleAttention-seg.yaml` | MobileNetv4 + ShuffleAttention + segmentation head | Combines lightweight attention and instance segmentation | Lightweight instance segmentation on mobile devices |
+| `yolov12-UNetv2-seg.yaml` / `yolov12-UNetv2-CCFM-seg.yaml` | UNetv2 + CCFM | Combines the UNetv2 encoder and decoder with CCFM to fuse features across channels | Complex backgrounds |
+| `yolov12-UNetv2-ShuffleAttention-seg.yaml` | UNetv2 + ShuffleAttention | Combines UNetv2 with lightweight channel and spatial attention from ShuffleAttention to capture context across scales | Lightweight instance segmentation on mobile devices |
 | `yolov12-Hybrid-TTT-AttnRes.yaml` / `yolov12-Hybrid-TTT-AttnRes-obb.yaml` | Hybrid TTT + AttnRes | Choose the detection head to match horizontal or oriented boxes | Aerial vehicle detection and tilted components |
 | `yolov12-Hybrid-TTT-AttnRes-pose.yaml` / `yolov12-Hybrid-TTT-AttnRes-pose26.yaml` / `yolov12-Hybrid-TTT-AttnRes-rtmopose.yaml` | Pose / Pose26 / RTMO | Compare pose heads with the same backbone | Motion analysis and landmark error comparisons |
 
 ### YOLOv13 Series
-| Model Name | Improved Module / Architecture (Summary) | Improvements over Original YOLO | Strengths & Application Scenarios |
+| Model Name | Module or Architecture Change | Improvements over the Original YOLO | Typical Applications |
 | ------------------------------------------------ | ---------------------------------------------------------------------: | ----------------------------------------- | -------------------------------------- |
 | `yolov13.yaml` | Standard YOLOv13 | Standard YOLOv13 | General object detection |
-| `yolov13-sn2.yaml` | SN² architecture | Lightweight design, improves efficiency | Multi-scale targets / Complex backgrounds / Mobile high-efficiency detection |
+| `yolov13-sn2.yaml` | SN² architecture | Combines multi-scale feature fusion with efficient convolutions to detect small objects in complex scenes | Small objects in crowded scenes with varying scales and complex backgrounds |
 
-### YOLO26 Series
-| Model Name | Improved Module / Architecture (Summary) | Improvements over Original YOLO | Strengths & Application Scenarios |
+### YOLOv26 Series
+| Model Name | Module or Architecture Change | Improvements over the Original YOLO | Typical Applications |
 | ------------------------------------------------ | ---------------------------------------------------------------------: | ----------------------------------------- | -------------------------------------- |
-| `yolo26.yaml` / `yolo26-p2.yaml` / `yolo26-p6.yaml` | Adjust output levels (P2/P6 correspond to different pyramid layers) | Supports larger/smaller scale detection needs (P6 is better for large scale) | General object detection, specialized for small/medium/large objects |
-| `yoloe-26.yaml` | YOLOEDetect head | Open-vocabulary object detection model | Suitable for open-vocabulary, general object detection |
-| `yolo26-cls.yaml` / `yolo26-seg.yaml` / `yolo26-obb.yaml` / `yolo26-pose.yaml` | Classification, instance segmentation, OBB and pose | Match the head to the annotation format | Grading, outline measurement, rotated objects and landmarks |
-| `yolo26-AttnRes.yaml` / `yolo26-AttnRes-obb.yaml` / `yolo26-AttnRes-C2PBA-obb.yaml` | AttnRes / C2PBA | Compare the effect of cross-layer fusion on localization | Packed parts and aerial targets |
-| `yolo26-rtmopose.yaml` / `yolo26-rlepose.yaml` | RTMO / RLE keypoint estimation | Compare keypoint localization and loss functions | Human movement and occluded joints |
+| `yolo26.yaml` / `yolo26-p2.yaml` / `yolo26-p6.yaml` | Feature pyramid output levels (P2/P6 correspond to different pyramid layers) | Adapts detection to object size, with P6 suited to larger objects | General detection with variants for small, medium and large objects |
+| `yoloe-26.yaml` | YOLOEDetect head | Open-vocabulary object detection model | General and open-vocabulary object detection |
+| `yolo26-cls.yaml` / `yolo26-seg.yaml` / `yolo26-obb.yaml` / `yolo26-pose.yaml` | Classification, instance segmentation, OBB and pose | Match the head to the annotation format | Product grading, outline measurement, rotated objects and keypoints |
+| `yolo26-AttnRes.yaml` / `yolo26-AttnRes-obb.yaml` / `yolo26-AttnRes-C2PBA-obb.yaml` | AttnRes / C2PBA | Compare the effect of cross-layer fusion on localization | Densely packed parts and objects in aerial imagery |
+| `yolo26-rtmopose.yaml` / `yolo26-rlepose.yaml` | RTMO / RLE keypoint estimation | Compare keypoint localization and loss functions | Human motion analysis and evaluation of occluded joints |
 | `yolo26-CPUBone-AttnRes-rtmopose.yaml` / `yolo26-RepNeXt-AttnRes-rtmopose.yaml` | CPUBone / RepNeXt + AttnRes | Compare backbone cost and keypoint accuracy | CPU pose estimation and on-site motion analysis |
 
 ### RT-DETR Series
-| Model Name | Improved Module / Architecture (Summary) | Improvements over Original YOLO | Strengths & Application Scenarios |
+| Model Name | Module or Architecture Change | Improvements over the Original YOLO | Typical Applications |
 |---|---:|---|---|
 | `rtdetr-l.yaml` / `rtdetr-x.yaml` / `rtdetr-resnet50.yaml` / `rtdetr-resnet101.yaml` | RTDETRDecoder | Predict boxes and classes with object queries | Retail shelves and traffic scenes |
 | `rtdetrv4-s.yaml` / `rtdetrv4-m.yaml` / `rtdetrv4-l.yaml` / `rtdetrv4-x.yaml` | RT-DETRv4 | Compare model sizes, query counts and inference time | Crowded and occluded objects |
 | `rtdetrv4-s-ecdet.yaml` / `rtdetrv4-s-seg.yaml` / `rtdetrv4-s-pose.yaml` | EdgeCrafter / segmentation / pose | Choose a variant by task and deployment hardware | Object locations, instance outlines and keypoints |
 
 ### LoopDVR Series
-| Model Name | Improved Module / Architecture (Summary) | Improvements over Original YOLO | Strengths & Application Scenarios |
+| Model Name | Module or Architecture Change | Improvements over the Original YOLO | Typical Applications |
 |---|---:|---|---|
 | `loopbackbone-rtdetrv4-s.yaml` / `loopdecoder-rtdetrv4-s.yaml` / `loopdvr-rtdetrv4-s.yaml` | LoopBackbone / LoopDecoder | Evaluate repeated backbone and decoder operations separately | Latency, memory use and detection accuracy |
-| `loopdvr-riov2-s-obb.yaml` | RiO-DETRv2 oriented boxes | Predict object orientation and extent | Aerial ships and packed elongated objects |
+| `loopdvr-riov2-s-obb.yaml` | RiO-DETRv2 oriented boxes | Predict object orientation and extent | Ships in aerial images and densely packed elongated objects |
 | `loopdvr-rtdetrv4-s-seg.yaml` / `loopdvr-rtdetrv4-s-pose.yaml` | RT-DETRv4 segmentation / pose | Predict masks or keypoints from repeated backbone features | Instance separation and pose analysis |
 
 ### Other Models
-| Model Name | Improved Module / Architecture (Summary) | Improvements over Original YOLO | Strengths & Application Scenarios |
+| Model Name | Module or Architecture Change | Improvements over the Original YOLO | Typical Applications |
 |---|---:|---|---|
-| `HEIDet-n.yaml` / `HEIDet-n-obb.yaml` / `HEIDet-n-pose.yaml` / `HEIDet-n-seg.yaml` | CSP_EIMS + HRIF | Detection, OBB, pose and instance segmentation variants | Parts of different sizes and outline inspection |
+| `HEIDet-n.yaml` / `HEIDet-n-obb.yaml` / `HEIDet-n-pose.yaml` / `HEIDet-n-seg.yaml` | CSP_EIMS + HRIF | Detection, OBB, pose and instance segmentation variants | Locating parts at different scales and inspecting their outlines |
 | `MASF-yolo-n.yaml` | MFAM feature fusion | Combine features from different stages | Multi-scale detection |
-| `yolo-master-AttnRes-s-rlepose.yaml` / `yolo-ULM-s-rlepose.yaml` / `yolo-ULM-s-rtmopose.yaml` | YOLO-Master / YOLO-ULM pose | Compare keypoint localization across architectures | Multi-person pose and motion analysis |
-| `yolov8-world.yaml` / `yolov8-worldv2.yaml` / `yoloe-11.yaml` | YOLO-World / YOLOE | Specify target objects with text prompts | Product search with changing categories |
+| `yolo-master-AttnRes-s-rlepose.yaml` / `yolo-ULM-s-rlepose.yaml` / `yolo-ULM-s-rtmopose.yaml` | YOLO-Master / YOLO-ULM pose | Compare keypoint localization across architectures | Multi-person pose estimation and motion analysis |
+| `yolov8-world.yaml` / `yolov8-worldv2.yaml` / `yoloe-11.yaml` | YOLO-World / YOLOE | Specify target objects with text prompts | Product search with frequently changing categories |
 
-## models directory structure
+## models Directory Structure
 ```
 ultralytics_pro\ultralytics\cfg\models
 ├─11

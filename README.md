@@ -28,50 +28,6 @@
 > ## 可搭配 YOLO_tools 的使用說明
 > 可以搭配 [YOLO_tools](https://github.com/Chriz122/YOLO_tools) 的 toolbox 進行訓練、標註處理、評估等工作。
 
-### 模型使用範例
-
-以下以 YOLO11 物件偵測為例，將 `data.yaml` 換成自己的資料集設定檔，並在專案目錄下執行。
-
-```python
-from ultralytics import YOLO
-
-if __name__ == "__main__":
-    model = YOLO("ultralytics/cfg/models/11/Detect/yolo11.yaml")
-    model.train(data="data.yaml", epochs=10, imgsz=640, batch=2, workers=0, device="0")
-```
-
-### 模型分類
-
-目前共整理 1,767 份 YAML，包含由 ultralytics_ultra 移入的 95 份設定。依照標註方式選擇模型，例如同樣是零件檢測，只要判斷良品或瑕疵品可使用 Classify，如需標出每個瑕疵的位置則使用 Detect。
-
-| 資料夾 | 模型數量 | 模型範例 | 標註方式 | 專長與應用場景 |
-|---|---:|---|---|---|
-| Classify | 50 | `yolo11-cls.yaml` | 依類別分資料夾 | 產品分級、整張影像分類 |
-| Detect | 718 | `yolo11.yaml` | 類別、中心點、寬高 | 貨架盤點、車流計數、瑕疵定位 |
-| OBB | 283 | `yolo11-obb.yaml` | 類別、旋轉框四個角點 | 空拍船舶、不同角度的零件 |
-| Pose | 372 | `yolo11-pose.yaml` | 物件框及固定順序的關鍵點 | 人體動作分析、零件定位 |
-| Segment | 344 | `yolo11-seg.yaml` | 各個物件的多邊形輪廓 | 瑕疵面積量測、相鄰物件分離 |
-
-> [!TIP]
-> - 同名模型請指定完整路徑，例如 `26/Detect/yolo26.yaml` 及 `26/Detect/upstream/yolo26.yaml`。前者為 Pro 版本，後者保留上游版本。
-> - 測試小目標可先比較 P2 與原版的召回率；使用 CPU 部署時，可先用 batch=1 測量前處理、推論及後處理的總時間。
-> - 自訂關鍵點請確認 `kpt_shape` 與 `flip_idx`。需要開放詞彙偵測時，請配合 YOLO-World 或 YOLOE 支援的文字編碼器與權重。
-
-### 模型測試
-
-在專案目錄下可指定系列或測試全部模型，以下第一行測試 YOLO11，第二行將所有測試結果寫入 `models.jsonl`。
-
-```powershell
-.\.venv\Scripts\python.exe -m tools.check_models '11/**/*.yaml' --predict
-.\.venv\Scripts\python.exe -m tools.check_models --predict --report models.jsonl
-```
-
-- Windows CPU 測試涵蓋預設尺度的建模、前向運算、任務比對及 `predict()`，每份設定使用一張 256 × 256 的合成影像，固定尺寸模型依照設定執行。其他尺度、完整訓練、精度及匯出需另外驗證。
-- GCViT、RandFormer、StripMLPNet、TransNeXt 的固定尺寸版本使用 224 × 224。RGBIR 需將對齊的 RGB 與三通道紅外線影像組成 `[B, 6, H, W]`，訓練時需自訂資料讀取。
-- 兩份 ResNet18 分類及兩份 ConvNeXt RTMO 設定使用 TorchVision 的 `DEFAULT` 權重，首次執行需下載或準備快取。
-- 部分實驗版本使用 [本機相容模組](ultralytics/nn/modules/catalog.py)。FloraNet 改用 FocalNet Tiny SRF，AirNet 使用簡化的 RestorationStem，EfficientViM 採用 M4。DSAN 與 GSPN 可使用本機替代實作。載入舊權重時請確認各層名稱及尺寸。
-- ultralytics_ultra 中依賴 CUDA 擴充的 MambaVision、DefMamba，及缺少對應模組或任務流程的部分設定未納入 Pro。各模型的來源與授權請參考 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。
-
 ## 模型介紹
 
 ### YOLOv3 系列
