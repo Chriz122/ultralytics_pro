@@ -1,10 +1,11 @@
 # Third-Party Licenses
 
-本清單區分模型設計參考、整合的原始碼及安裝時取得的套件。上游倉庫的授權標示供追溯來源，不能直接推定每個移植檔案、資料集或權重的授權。原始檔頭及各發行版中的 LICENSE、NOTICE 和第三方條款應一併查閱。
+本專案整合了多個 YOLO 模型變體及第三方模組，以下為各模型、模組的來源與授權資訊。
 
-**散布前需核對**　`FasterViT.py`、`FasterViT_AttnRes.py`、`GCViT.py`、`GSPN.py` 有 NVIDIA 的使用、複製及散布限制。此專案的 [LICENSE](LICENSE) 不取代這些聲明。下方「待核對」表示現有資料不足以確定本地版本的條款。
-
-[模型任務索引](ultralytics/cfg/models/README.md) · [Ultra 移植對照](ultralytics/cfg/models/PORTS.md) · [安裝依賴](requirements.txt)
+> [!IMPORTANT]
+> - 部分模型參考原始論文或開源專案重新實作，程式碼及預訓練權重的授權請分別確認。
+> - `FasterViT.py`、`FasterViT_AttnRes.py`、`GCViT.py`、`GSPN.py` 的檔頭列有 NVIDIA 使用、複製與散布限制，請一併查看各檔案的授權聲明。
+> - 標示「待確認」的項目仍需核對原始版本及授權條款，請保留原作者的著作權聲明、LICENSE 及 NOTICE。
 
 ---
 
@@ -13,8 +14,8 @@
 ### Ultralytics YOLOv8/YOLO11/YOLO26
 - **來源**: https://github.com/ultralytics/ultralytics
 - **授權**: AGPL-3.0
-- **版本**: 8.4.6
-- **用途**: 核心框架與 YOLOv8/v11 模型
+- **基礎版本**: 8.4.6
+- **用途**: 核心框架與 YOLOv8、YOLO11、YOLO26 模型
 
 ```
 Ultralytics YOLO 🚀, AGPL-3.0 license
@@ -179,12 +180,12 @@ Copyright (C) 2023 Ultralytics Inc.
 
 ### SYOLO
 - **來源論文**: https://iopscience.iop.org/article/10.1088/1757-899X/768/7/072067
-- **授權**: CC BY 3.0（論文，實作授權待核對）
+- **授權**: CC BY 3.0（論文，實作授權待確認）
 - **作者**: Zhen Wang, Longhua Ma
 - **論文**: SYOLO: An Efficient Pedestrian Detection (IOP Conf. Series: Materials Science and Engineering, 2020)
 - **說明**: 基於 YOLOv3 的輕量級行人檢測模型,使用 ShuffleNet 單元減少 67.3% FLOPs
 
-### HEYDet
+### HEIDet
 - **來源**: https://github.com/VincentYuuuuuu/HEIDet
 - **授權**: GPL-3.0
 - **作者**: VincentYuuuuuu
@@ -203,133 +204,461 @@ Copyright (C) 2023 Ultralytics Inc.
 - **來源**: https://github.com/NamanMakkar/VayuAI
 - **授權**: AGPL-3.0
 
-## 模型與模組的上游參考
+---
 
-表中的名稱連至上游專案。技術參考也包含重新實作的架構，確切版本與逐檔來源需對照原始碼。移植來源為本機 `ultralytics_ultra` 的 `6da972e`。
+## 其他模型與第三方模組
 
-| 本機用途或系列 | 上游 | 上游標示或待核對事項 |
-|---|---|---|
-| 12、v12 | [sunsmarterjie/yolov12](https://github.com/sunsmarterjie/yolov12) | AGPL-3.0 |
-| v13 | [iMoonLab/yolov13](https://github.com/iMoonLab/yolov13) | AGPL-3.0 |
-| YOLOE 與開放詞彙模型 | [THU-MIG/yoloe](https://github.com/THU-MIG/yoloe) | AGPL-3.0 |
-| CLIP 文字及影像編碼 | [openai/CLIP](https://github.com/openai/CLIP) | MIT |
-| SAM | [facebookresearch/segment-anything](https://github.com/facebookresearch/segment-anything) | Apache-2.0 |
-| SAM 2 | [facebookresearch/sam2](https://github.com/facebookresearch/sam2) | Apache-2.0，另有 LICENSE_cctorch |
-| FastSAM | [CASIA-LMC-Lab/FastSAM](https://github.com/CASIA-LMC-Lab/FastSAM) | AGPL-3.0 |
-| ByteTrack、BoT-SORT | [FoundationVision/ByteTrack](https://github.com/FoundationVision/ByteTrack)、[NirAharon/BoT-SORT](https://github.com/NirAharon/BoT-SORT) | MIT |
-| RTMO、RTMPose、RLE 姿態估計參考 | [open-mmlab/mmpose](https://github.com/open-mmlab/mmpose) | Apache-2.0 |
-| DETR、Deformable DETR、Detectron2 | [facebookresearch/detr](https://github.com/facebookresearch/detr)、[fundamentalvision/Deformable-DETR](https://github.com/fundamentalvision/Deformable-DETR)、[facebookresearch/detectron2](https://github.com/facebookresearch/detectron2) | Apache-2.0 |
-| RT-DETR、RT-DETRv4、DETRPose | [lyuwenyu/RT-DETR](https://github.com/lyuwenyu/RT-DETR)、[AIMIA-PKU/RT-DETRv4](https://github.com/AIMIA-PKU/RT-DETRv4)、[SebastianJanampa/DETRPose](https://github.com/SebastianJanampa/DETRPose) | Apache-2.0 |
-| HGNetv2 與 PaddleDetection | [PaddlePaddle/PaddleDetection](https://github.com/PaddlePaddle/PaddleDetection) | Apache-2.0 |
-| D-FINE 解碼器、D-FINE-seg | [Peterande/D-FINE](https://github.com/Peterande/D-FINE)、[ArgoHA/D-FINE-seg](https://github.com/ArgoHA/D-FINE-seg) | Apache-2.0 |
-| DEIM 相關匹配與損失 | [Intellindust-AI-Lab/DEIM](https://github.com/Intellindust-AI-Lab/DEIM) | 上游 LICENSE，待逐檔核對 |
-| LoopDVR 重複骨幹與解碼器 | [Intellindust-AI-Lab/LoopDVR](https://github.com/Intellindust-AI-Lab/LoopDVR) | Apache-2.0 |
-| RiO-DETRv2 旋轉框 | [RicePasteM/RiO-DETRv2](https://github.com/RicePasteM/RiO-DETRv2) | AGPL-3.0 |
-| EdgeCrafter、ECDet | [Intellindust-AI-Lab/EdgeCrafter](https://github.com/Intellindust-AI-Lab/EdgeCrafter) | 上游 LICENSE.md，待核對 |
-| GTR 模組 | [Intellindust-AI-Lab/GTR](https://github.com/Intellindust-AI-Lab/GTR) | MIT |
-| DINOv3 骨幹 | [facebookresearch/dinov3](https://github.com/facebookresearch/dinov3) | DINOv3 LICENSE.md，另核對權重條款 |
-| RF-DETR 相關參考 | [roboflow/rf-detr](https://github.com/roboflow/rf-detr) | Apache-2.0 |
-| CPUBone、NextViT 及 AttnRes 變體 | [altair199797/CPUBone](https://github.com/altair199797/CPUBone)、[bytedance/Next-ViT](https://github.com/bytedance/Next-ViT) | Apache-2.0，變體的新增部分另核對 |
-| Attention Residuals 設計參考 | [MoonshotAI/Attention-Residuals](https://github.com/MoonshotAI/Attention-Residuals) | 本地實作的逐檔來源待核對 |
-| FDConv、FreqFusion | [Linwei-Chen/FDConv](https://github.com/Linwei-Chen/FDConv)、[Linwei-Chen/FreqFusion](https://github.com/Linwei-Chen/FreqFusion) | Apache-2.0 |
-| MogaNet、EfficientViT MIT 版 | [Westlake-AI/MogaNet](https://github.com/Westlake-AI/MogaNet)、[mit-han-lab/efficientvit](https://github.com/mit-han-lab/efficientvit) | Apache-2.0 |
-| FasterNet | [JierunChen/FasterNet](https://github.com/JierunChen/FasterNet) | 本地 FasterNet.py 標示 MIT，其他版本待核對 |
-| Swin、CSWin、FocalNet | [microsoft/Swin-Transformer](https://github.com/microsoft/Swin-Transformer)、[microsoft/CSWin-Transformer](https://github.com/microsoft/CSWin-Transformer)、[microsoft/FocalNet](https://github.com/microsoft/FocalNet) | MIT |
-| RepVGG、InternImage、WTConv | [DingXiaoH/RepVGG](https://github.com/DingXiaoH/RepVGG)、[OpenGVLab/InternImage](https://github.com/OpenGVLab/InternImage)、[BGU-CS-VIL/WTConv](https://github.com/BGU-CS-VIL/WTConv) | MIT |
-| ConvNeXt | [facebookresearch/ConvNeXt](https://github.com/facebookresearch/ConvNeXt) | MIT |
-| ConvNeXt V2 | [facebookresearch/ConvNeXt-V2](https://github.com/facebookresearch/ConvNeXt-V2) | 上游 LICENSE，待核對 |
-| MobileViT、MobileOne、FastViT | [apple/ml-cvnets](https://github.com/apple/ml-cvnets)、[apple/ml-mobileone](https://github.com/apple/ml-mobileone)、[apple/ml-fastvit](https://github.com/apple/ml-fastvit) | 分別核對 Apple 各倉庫 LICENSE |
-| GhostNet、VanillaNet 等 | [huawei-noah/Efficient-AI-Backbones](https://github.com/huawei-noah/Efficient-AI-Backbones) | 不同子專案分開核對 |
-| GSPN、GCViT、FasterViT | [NVlabs/GSPN](https://github.com/NVlabs/GSPN)、[NVlabs/GCViT](https://github.com/NVlabs/GCViT)、[NVlabs/FasterViT](https://github.com/NVlabs/FasterViT) | NVIDIA 條款，見檔頭限制 |
-| Mamba 架構參考 | [state-spaces/mamba](https://github.com/state-spaces/mamba) | Apache-2.0，Pro 的 PyTorch 變體另核對 |
-| LoRA、選用的 PEFT 與量化 | [microsoft/LoRA](https://github.com/microsoft/LoRA)、[huggingface/peft](https://github.com/huggingface/peft)、[bitsandbytes-foundation/bitsandbytes](https://github.com/bitsandbytes-foundation/bitsandbytes) | 依序為 MIT、Apache-2.0、MIT |
-| 選用的 FlashAttention | [Dao-AILab/flash-attention](https://github.com/Dao-AILab/flash-attention) | BSD-3-Clause |
+### YOLOv12
+- **來源**: https://github.com/sunsmarterjie/yolov12
+- **授權**: AGPL-3.0
+- **說明**: YOLOv12 物件偵測及相關模型變體，設定檔位於 `12` 及 `v12`。
 
-[RT-DETRv4 模組](ultralytics/nn/rtdetrv4/) 包含多個來源，請保留檔案中的作者與修改聲明。[MASF-YOLO](ultralytics/cfg/models/masf-yolo/)、[YOLO-ULM](ultralytics/cfg/models/yolo-ulm/)、BinaryAttention、MicroViTv2、PKINetv2、RepNeXt、TTT、混合 MoE 的個別上游版本待核對。
+### YOLOv13
+- **來源**: https://github.com/iMoonLab/yolov13
+- **授權**: AGPL-3.0
+- **說明**: YOLOv13 物件偵測及姿態估計架構，設定檔位於 `v13`。
 
-## 安裝時取得的直接依賴
+### YOLOE
+- **來源**: https://github.com/THU-MIG/yoloe
+- **授權**: AGPL-3.0
+- **說明**: 以提示資訊進行開放詞彙物件偵測及實例分割。
 
-依據 [requirements.txt](requirements.txt) 及 Windows 測試環境的發行版中繼資料整理。版本為測試樣本。含原生函式庫的 wheel 可能附多份授權，實際使用以安裝版本的 LICENSE 與 dist-info 為準。
+### CLIP
+- **來源**: https://github.com/openai/CLIP
+- **授權**: MIT
+- **說明**: 影像與文字特徵編碼。
 
-| 套件 | 樣本版本 | 授權摘要或查核位置 |
-|---|---|---|
-| [torch](https://pypi.org/project/torch/) | 2.14.0+cu130 | 多重授權，見 PyTorch 的 LICENSE 及二進位檔附錄 |
-| [torchvision](https://pypi.org/project/torchvision/) | 0.29.0+cu130 | BSD |
-| [numpy](https://pypi.org/project/numpy/) | 2.4.6 | BSD-3-Clause、0BSD、MIT、Zlib、CC0-1.0 |
-| [scipy](https://pypi.org/project/scipy/) | 1.17.1 | BSD-3-Clause 及內含函式庫聲明 |
-| [opencv-python](https://pypi.org/project/opencv-python/) | 5.0.0.93 | Apache-2.0 及隨附元件 |
-| [pillow](https://pypi.org/project/pillow/) | 13.0.0 | MIT-CMU |
-| [matplotlib](https://pypi.org/project/matplotlib/) | 3.11.2 | Matplotlib 授權條款 |
-| [pandas](https://pypi.org/project/pandas/) | 3.1.2 | BSD-3-Clause |
-| [seaborn](https://pypi.org/project/seaborn/) | 0.13.2 | BSD |
-| [polars](https://pypi.org/project/polars/) | 2.2.0 | MIT 及隨附聲明 |
-| [PyYAML](https://pypi.org/project/PyYAML/) | 6.0.5 | MIT |
-| [requests](https://pypi.org/project/requests/) | 2.34.2 | Apache-2.0 |
-| [psutil](https://pypi.org/project/psutil/) | 7.2.2 | BSD-3-Clause |
-| [tqdm](https://pypi.org/project/tqdm/) | 4.70.2 | MPL-2.0 AND MIT |
-| [ultralytics-thop](https://pypi.org/project/ultralytics-thop/) | 2.2.7 | AGPL-3.0 |
-| [timm](https://pypi.org/project/timm/) | 0.6.13 | [Apache-2.0](https://github.com/huggingface/pytorch-image-models) |
-| [einops](https://pypi.org/project/einops/) | 0.8.2 | MIT |
-| [fairscale](https://pypi.org/project/fairscale/) | 0.4.13 | [BSD 類條款](https://github.com/facebookresearch/fairscale) |
-| [fvcore](https://pypi.org/project/fvcore/) | 0.1.5.post20221221 | [Apache-2.0](https://github.com/facebookresearch/fvcore) |
-| [antialiased-cnns](https://pypi.org/project/antialiased-cnns/) | 0.3 | [Adobe LICENSE.md](https://github.com/adobe/antialiased-cnns)，套件欄位未標明 |
-| [torch-dct](https://pypi.org/project/torch-dct/) | 0.1.6 | MIT |
-| [PyWavelets](https://pypi.org/project/PyWavelets/) | 1.9.0 | MIT AND BSD-3-Clause |
-| [setuptools](https://pypi.org/project/setuptools/) | 80.10.2 | MIT |
-| [pytorch-wavelets](https://pypi.org/project/pytorch-wavelets/) | 1.3.0 | [上游 LICENSE](https://github.com/fbcotter/pytorch_wavelets)，待核對 |
-| [ttach](https://pypi.org/project/ttach/) | 0.0.3 | MIT |
-| [ipdb](https://pypi.org/project/ipdb/) | 0.13.13 | BSD |
+### SAM (Segment Anything)
+- **來源**: https://github.com/facebookresearch/segment-anything
+- **授權**: Apache-2.0
+- **說明**: 依據點、方框等提示建立物件遮罩。
 
-## 本機模組檔頭索引
+### SAM 2
+- **來源**: https://github.com/facebookresearch/sam2
+- **授權**: Apache-2.0，另有 LICENSE_cctorch
+- **說明**: 影像與影片的提示式分割。
 
-以下按 [nn/modules](ultralytics/nn/modules/) 中 Python 檔的明文標示分組，省略副檔名及套件初始化檔。這份索引涵蓋整合程式與本地工具。「待核對」包含未標示、僅引用其他 LICENSE 或混合來源的檔案，並不表示可自由散布。
+### FastSAM
+- **來源**: https://github.com/CASIA-LMC-Lab/FastSAM
+- **授權**: AGPL-3.0
+- **說明**: 快速產生物件遮罩，搭配提示選取目標。
+
+### ByteTrack、BoT-SORT
+- **來源**: https://github.com/FoundationVision/ByteTrack
+- **來源**: https://github.com/NirAharon/BoT-SORT
+- **授權**: MIT
+- **說明**: 多物件追蹤及跨影格的物件配對。
+
+### RTMO、RTMPose、RLE
+- **來源**: https://github.com/open-mmlab/mmpose
+- **授權**: Apache-2.0
+- **說明**: 人體姿態估計、關鍵點定位及相關損失函數的設計參考。
+
+---
+
+## RT-DETR 相關模型與模組
+
+### DETR、Deformable DETR、Detectron2
+- **來源**: https://github.com/facebookresearch/detr
+- **來源**: https://github.com/fundamentalvision/Deformable-DETR
+- **來源**: https://github.com/facebookresearch/detectron2
+- **授權**: Apache-2.0
+- **說明**: Transformer 偵測架構、可變形注意力及相關操作。
+
+### RT-DETR、RT-DETRv4、DETRPose
+- **來源**: https://github.com/lyuwenyu/RT-DETR
+- **來源**: https://github.com/AIMIA-PKU/RT-DETRv4
+- **來源**: https://github.com/SebastianJanampa/DETRPose
+- **授權**: Apache-2.0
+- **說明**: 物件偵測、關鍵點預測及解碼器。整合程式位於 `ultralytics/nn/rtdetrv4`。
+
+### HGNetv2
+- **來源**: https://github.com/PaddlePaddle/PaddleDetection
+- **授權**: Apache-2.0
+- **說明**: RT-DETR 系列使用的多階段骨幹網路。
+
+### D-FINE、D-FINE-seg
+- **來源**: https://github.com/Peterande/D-FINE
+- **來源**: https://github.com/ArgoHA/D-FINE-seg
+- **授權**: Apache-2.0
+- **說明**: 邊界框細化、實例分割解碼器及損失計算。
+
+### DEIM
+- **來源**: https://github.com/Intellindust-AI-Lab/DEIM
+- **授權**: 上游 LICENSE，待逐檔核對
+- **說明**: 偵測結果配對及訓練損失的設計參考。
+
+### LoopDVR
+- **來源**: https://github.com/Intellindust-AI-Lab/LoopDVR
+- **授權**: Apache-2.0
+- **說明**: 重複使用骨幹或解碼器的特徵，提供 Detect、OBB、Pose、Segment 設定。
+
+### RiO-DETRv2
+- **來源**: https://github.com/RicePasteM/RiO-DETRv2
+- **授權**: AGPL-3.0
+- **說明**: 旋轉框預測、幾何轉換及損失函數。
+
+### EdgeCrafter (ECDet)
+- **來源**: https://github.com/Intellindust-AI-Lab/EdgeCrafter
+- **授權**: 上游 LICENSE.md，待確認
+- **說明**: RT-DETRv4 的 ECDet 模型變體。
+
+### GTR
+- **來源**: https://github.com/Intellindust-AI-Lab/GTR
+- **授權**: MIT
+- **說明**: 特徵遞迴及分割相關模組。
+
+### DINOv3
+- **來源**: https://github.com/facebookresearch/dinov3
+- **授權**: DINOv3 LICENSE.md，另核對權重條款
+- **說明**: 視覺特徵提取，權重的使用條件需另外確認。
+
+### RF-DETR
+- **來源**: https://github.com/roboflow/rf-detr
+- **授權**: Apache-2.0
+- **說明**: 偵測與分割模組設計參考。
+
+---
+
+## Backbone、注意力機制及特徵融合模組
+
+### CPUBone、NextViT
+- **來源**: https://github.com/altair199797/CPUBone
+- **來源**: https://github.com/bytedance/Next-ViT
+- **授權**: Apache-2.0，變體的新增部分另核對
+- **說明**: CPU 骨幹及混合式網路，包含搭配 AttnRes 的版本。
+
+### Attention Residuals (AttnRes)
+- **來源**: https://github.com/MoonshotAI/Attention-Residuals
+- **授權**: 待確認
+- **說明**: 跨層特徵整合，相關實作位於 `AttnRes.py`。
+
+### FDConv、FreqFusion
+- **來源**: https://github.com/Linwei-Chen/FDConv
+- **來源**: https://github.com/Linwei-Chen/FreqFusion
+- **授權**: Apache-2.0
+- **說明**: 頻率動態卷積及多尺度特徵融合。
+
+### MogaNet、EfficientViT
+- **來源**: https://github.com/Westlake-AI/MogaNet
+- **來源**: https://github.com/mit-han-lab/efficientvit
+- **授權**: Apache-2.0
+- **說明**: 多階特徵聚合與輕量化視覺骨幹。
+
+### FasterNet
+- **來源**: https://github.com/JierunChen/FasterNet
+- **授權**: 本地 FasterNet.py 標示 MIT，其他版本待確認
+- **說明**: 使用部分卷積進行特徵提取。
+
+### Swin Transformer、CSWin Transformer、FocalNet
+- **來源**: https://github.com/microsoft/Swin-Transformer
+- **來源**: https://github.com/microsoft/CSWin-Transformer
+- **來源**: https://github.com/microsoft/FocalNet
+- **授權**: MIT
+- **說明**: 視窗注意力及多尺度特徵調節。
+
+### RepVGG、InternImage、WTConv
+- **來源**: https://github.com/DingXiaoH/RepVGG
+- **來源**: https://github.com/OpenGVLab/InternImage
+- **來源**: https://github.com/BGU-CS-VIL/WTConv
+- **授權**: MIT
+- **說明**: 結構重參數化、可變形卷積及小波卷積。
+
+### ConvNeXt
+- **來源**: https://github.com/facebookresearch/ConvNeXt
+- **授權**: MIT
+- **說明**: 卷積式骨幹網路及 TorchVision 骨幹選項。
+
+### ConvNeXt V2
+- **來源**: https://github.com/facebookresearch/ConvNeXt-V2
+- **授權**: 上游 LICENSE，待確認
+- **說明**: 第二代 ConvNeXt 骨幹及相關網路模組。
+
+### MobileViT、MobileOne、FastViT
+- **來源**: https://github.com/apple/ml-cvnets
+- **來源**: https://github.com/apple/ml-mobileone
+- **來源**: https://github.com/apple/ml-fastvit
+- **授權**: 分別核對 Apple 各倉庫 LICENSE
+- **說明**: 行動裝置及輕量化網路的骨幹設計。
+
+### GhostNet、VanillaNet
+- **來源**: https://github.com/huawei-noah/Efficient-AI-Backbones
+- **授權**: 不同子專案分開核對
+- **說明**: 低運算量卷積及簡化網路架構。
+
+### GSPN、GCViT、FasterViT
+- **來源**: https://github.com/NVlabs/GSPN
+- **來源**: https://github.com/NVlabs/GCViT
+- **來源**: https://github.com/NVlabs/FasterViT
+- **授權**: NVIDIA 各專案授權條款，請確認原始版本及檔頭聲明
+- **說明**: 空間特徵傳播、視窗注意力及階層式骨幹。請一併查看檔頭的使用限制。
+
+### Mamba
+- **來源**: https://github.com/state-spaces/mamba
+- **授權**: Apache-2.0
+- **說明**: 狀態空間模型的設計參考。Pro 中的 PyTorch 變體需另外核對。
+
+---
+
+## 訓練與推論相關模組
+
+### LoRA、PEFT、bitsandbytes
+- **來源**: https://github.com/microsoft/LoRA
+- **來源**: https://github.com/huggingface/peft
+- **來源**: https://github.com/bitsandbytes-foundation/bitsandbytes
+- **授權**: LoRA (MIT)、PEFT (Apache-2.0)、bitsandbytes (MIT)
+- **說明**: 低秩微調、選用的參數高效微調工具及量化功能。
+
+### FlashAttention
+- **來源**: https://github.com/Dao-AILab/flash-attention
+- **授權**: BSD-3-Clause
+- **說明**: 選用的注意力加速模組。
+
+---
+
+## 由 ultralytics_ultra 移入的其他模型與模組
+
+本次移植參考 `ultralytics_ultra` 的 `6da972e` 版本，以下項目尚需確認各自的上游來源及授權。
+
+### MASF-YOLO
+- **來源**: [本專案整合位置](ultralytics/cfg/models/masf-yolo/)
+- **授權**: 待確認
+- **說明**: 使用 MFAM 進行多尺度特徵整合。
+
+### YOLO-ULM
+- **來源**: [本專案整合位置](ultralytics/cfg/models/yolo-ulm/)
+- **授權**: 待確認
+- **說明**: 包含 RLEPose 及 RTMOPose 版本。
+
+### BinaryAttention
+- **來源**: [本專案整合位置](ultralytics/nn/modules/BinaryAttention.py)
+- **授權**: 待確認
+- **說明**: 注意力計算及相關模組。
+
+### MicroViTv2、PKINetv2、RepNeXt
+- **來源**: [本專案整合位置](ultralytics/nn/modules/)
+- **授權**: 待確認
+- **說明**: 姿態估計模型採用的骨幹網路。
+
+### TTT、ViTTT
+- **來源**: [本專案整合位置](ultralytics/nn/modules/)
+- **授權**: 待確認
+- **說明**: YOLOv12 相關模型的特徵處理模組。
+
+### Hybrid MoE
+- **來源**: [本專案整合位置](ultralytics/nn/modules/moe/hybrid.py)
+- **授權**: 待確認
+- **說明**: 混合專家模組及特徵路由。
+
+---
+
+## 相依套件
+
+以下為 [requirements.txt](requirements.txt) 內的相依套件與本次 Windows 測試版本，安裝版本範圍請參考 requirements.txt。各套件隨附的第三方函式庫請一併查閱安裝版本中的 LICENSE 及 dist-info。
+
+### torch
+- **來源**: https://pypi.org/project/torch/
+- **授權**: 多重授權，見 PyTorch 的 LICENSE 及二進位檔附錄
+- **測試版本**: 2.14.0+cu130
+- **說明**: 模型訓練與推論
+
+### torchvision
+- **來源**: https://pypi.org/project/torchvision/
+- **授權**: BSD
+- **測試版本**: 0.29.0+cu130
+- **說明**: 影像轉換、預訓練骨幹及 NMS 等操作
+
+### numpy
+- **來源**: https://pypi.org/project/numpy/
+- **授權**: BSD-3-Clause、0BSD、MIT、Zlib、CC0-1.0
+- **測試版本**: 2.4.6
+- **說明**: 矩陣與陣列運算
+
+### scipy
+- **來源**: https://pypi.org/project/scipy/
+- **授權**: BSD-3-Clause 及內含函式庫聲明
+- **測試版本**: 1.17.1
+- **說明**: 數值計算與配對演算法
+
+### opencv-python
+- **來源**: https://pypi.org/project/opencv-python/
+- **授權**: Apache-2.0 及隨附元件
+- **測試版本**: 5.0.0.93
+- **說明**: 影像讀取與處理
+
+### pillow
+- **來源**: https://pypi.org/project/pillow/
+- **授權**: MIT-CMU
+- **測試版本**: 13.0.0
+- **說明**: 影像載入及格式轉換
+
+### matplotlib
+- **來源**: https://pypi.org/project/matplotlib/
+- **授權**: Matplotlib 授權條款
+- **測試版本**: 3.11.2
+- **說明**: 繪製訓練與驗證結果
+
+### pandas
+- **來源**: https://pypi.org/project/pandas/
+- **授權**: BSD-3-Clause
+- **測試版本**: 3.1.2
+- **說明**: 資料表與訓練紀錄整理
+
+### seaborn
+- **來源**: https://pypi.org/project/seaborn/
+- **授權**: BSD
+- **測試版本**: 0.13.2
+- **說明**: 統計圖表
+
+### polars
+- **來源**: https://pypi.org/project/polars/
+- **授權**: MIT 及隨附聲明
+- **測試版本**: 2.2.0
+- **說明**: 資料表讀寫與分析
+
+### PyYAML
+- **來源**: https://pypi.org/project/PyYAML/
+- **授權**: MIT
+- **測試版本**: 6.0.5
+- **說明**: 模型及資料集 YAML 設定檔讀取
+
+### requests
+- **來源**: https://pypi.org/project/requests/
+- **授權**: Apache-2.0
+- **測試版本**: 2.34.2
+- **說明**: 網路請求與資源下載
+
+### psutil
+- **來源**: https://pypi.org/project/psutil/
+- **授權**: BSD-3-Clause
+- **測試版本**: 7.2.2
+- **說明**: 系統資源檢查
+
+### tqdm
+- **來源**: https://pypi.org/project/tqdm/
+- **授權**: MPL-2.0 AND MIT
+- **測試版本**: 4.70.2
+- **說明**: 進度顯示
+
+### ultralytics-thop
+- **來源**: https://pypi.org/project/ultralytics-thop/
+- **授權**: AGPL-3.0
+- **測試版本**: 2.2.7
+- **說明**: 估算模型運算量及參數數量
+
+### timm
+- **來源**: https://pypi.org/project/timm/
+- **授權**: [Apache-2.0](https://github.com/huggingface/pytorch-image-models)
+- **測試版本**: 0.6.13
+- **說明**: 影像模型及網路層
+
+### einops
+- **來源**: https://pypi.org/project/einops/
+- **授權**: MIT
+- **測試版本**: 0.8.2
+- **說明**: 張量維度轉換
+
+### fairscale
+- **來源**: https://pypi.org/project/fairscale/
+- **授權**: [BSD 類條款](https://github.com/facebookresearch/fairscale)
+- **測試版本**: 0.4.13
+- **說明**: 模型訓練與記憶體管理
+
+### fvcore
+- **來源**: https://pypi.org/project/fvcore/
+- **授權**: [Apache-2.0](https://github.com/facebookresearch/fvcore)
+- **測試版本**: 0.1.5.post20221221
+- **說明**: 模型分析工具
+
+### antialiased-cnns
+- **來源**: https://pypi.org/project/antialiased-cnns/
+- **授權**: [Adobe LICENSE.md](https://github.com/adobe/antialiased-cnns)，套件欄位未標明
+- **測試版本**: 0.3
+- **說明**: 抗混疊下採樣
+
+### torch-dct
+- **來源**: https://pypi.org/project/torch-dct/
+- **授權**: MIT
+- **測試版本**: 0.1.6
+- **說明**: 離散餘弦轉換
+
+### PyWavelets
+- **來源**: https://pypi.org/project/PyWavelets/
+- **授權**: MIT AND BSD-3-Clause
+- **測試版本**: 1.9.0
+- **說明**: 小波轉換
+
+### setuptools
+- **來源**: https://pypi.org/project/setuptools/
+- **授權**: MIT
+- **測試版本**: 80.10.2
+- **說明**: 套件建置以及舊版模組相容性
+
+### pytorch-wavelets
+- **來源**: https://pypi.org/project/pytorch-wavelets/
+- **授權**: [上游 LICENSE](https://github.com/fbcotter/pytorch_wavelets)，待確認
+- **測試版本**: 1.3.0
+- **說明**: PyTorch 小波轉換
+
+### ttach
+- **來源**: https://pypi.org/project/ttach/
+- **授權**: MIT
+- **測試版本**: 0.0.3
+- **說明**: 測試時影像增強
+
+### ipdb
+- **來源**: https://pypi.org/project/ipdb/
+- **授權**: BSD
+- **測試版本**: 0.13.13
+- **說明**: 程式除錯
+
+---
+
+## 第三方模組檔頭授權資訊
+
+以下依 [ultralytics/nn/modules](ultralytics/nn/modules/) 各檔案的授權聲明整理，檔名省略 `.py`。未明列授權、引用其他 LICENSE 或包含多個來源的檔案列為待確認。
 
 ### Apache-2.0
-
-- `DFFormer`、`iFormer`、`MetaFormer`、`MogaNet_backbone`、`PoolFormer`、`ResTv1`、`ResTv2`、`RevCol`
-- `SPANet`、`UniRepLknet`
+- **模組**: `DFFormer`、`iFormer`、`MetaFormer`、`MogaNet_backbone`、`PoolFormer`、`ResTv1`、`ResTv2`、`RevCol`
+- **模組**: `SPANet`、`UniRepLknet`
 
 ### MIT
-
-- `CSWinTransformer`、`FasterNet`、`FlashInternImage`、`FocalNet`、`LWGANet`、`LWGANet_det`、`MLLA`、`MLLA_2`
-- `MLLA_backbone`、`MLLABLock`、`PartialNet`、`PartialNet_modular`、`RepLKNet`、`RepVGG_backbone`、`SlabSwinTransformer`、`StripMLPNet`
-- `SwinTransformer_backbone`、`SwinTransformer_Mona_backbone`、`UniNeXt`、`VanillaNet_backbone`、`ViTTT`
+- **模組**: `CSWinTransformer`、`FasterNet`、`FlashInternImage`、`FocalNet`、`LWGANet`、`LWGANet_det`、`MLLA`、`MLLA_2`
+- **模組**: `MLLA_backbone`、`MLLABLock`、`PartialNet`、`PartialNet_modular`、`RepLKNet`、`RepVGG_backbone`、`SlabSwinTransformer`、`StripMLPNet`
+- **模組**: `SwinTransformer_backbone`、`SwinTransformer_Mona_backbone`、`UniNeXt`、`VanillaNet_backbone`、`ViTTT`
 
 ### NVIDIA 限制聲明
-
-- `FasterViT`、`FasterViT_AttnRes`、`GCViT`、`GSPN`
+- **模組**: `FasterViT`、`FasterViT_AttnRes`、`GCViT`、`GSPN`
 
 ### 含 Ultralytics AGPL-3.0 檔頭
+- **模組**: `activation`、`AFPN`、`block`、`conv`、`head`、`mafyolo`、`transformer`、`utils`
 
-- `activation`、`AFPN`、`block`、`conv`、`head`、`mafyolo`、`transformer`、`utils`
-
-### 待核對
-
-- `ADNet`、`AgentAttention`、`ALSSyolo`、`ARConv`、`ASFyolo`、`attention_blocks`、`AttnRes`、`bam`
-- `biformer`、`BiFPN`、`BinaryAttention`、`C2fGhostModuleDynamicConv`、`CAS_ViT`、`catalog`、`CGA`、`common_utils_mbyolo`
-- `ContextGuided`、`Conv2Former`、`ConViT`、`ConvNeXtV1`、`ConvNeXtv2`、`ConvNeXtV2_backbone`、`COSNet`、`CPA`
-- `CPUBone_AttnRes`、`CSPHet`、`CSPPC`、`cstyolo`、`DA`、`damoyolo`、`dcnv3`、`DeBiFormer`
-- `DecoupleNet`、`DFormerv2`、`DilatedReparam`、`DiT`、`DiverseBranch`、`DSAN`、`DSConv`、`DSConv_module`
-- `DWR`、`DySample`、`DySnakeConv`、`EdgeViT`、`EffectiveSE`、`EfficientFormerV2`、`EfficientNet`、`EfficientNetV1_backbone`
-- `EfficientNetV2`、`EfficientViM`、`EfficientViT_microsoft`、`EfficientViT_MIT`、`EMO`、`EMOv2`、`EMSC`、`EPSANet`
-- `EVC`、`EViT`、`extra_heads`、`F2SoftHG`、`FaNet`、`FasterBlock`、`FasterNet_modular`、`FastViT`
-- `FAT`、`FDAM`、`FDConv`、`FDConv_v2`、`FFANet`、`FocalModulation`、`FreqFusion`、`GhostNetv1`
-- `GhostNetv2`、`GhostNetv3`、`GLNet`、`GreedyViG`、`GroupMixFormer`、`Haar`、`HAttention`、`HorNet`
-- `HVI_CIDNet`、`hyperyolo`、`IAT`、`InceptionNext`、`iRMB`、`KAN`、`kan_convs/fast_kan_conv`、`kan_convs/kacn_conv`
-- `kan_convs/kagn_conv`、`kan_convs/kaln_conv`、`kan_convs/kan_conv`、`kan_convs/moe_kan`、`KSFA`、`KW_ResNet`、`LAE`、`LAUDNet`
-- `LCA`、`leyolo`、`LSKNet`、`LSNet`、`MALA`、`mamba_yolo`、`MambaNeXt`、`MambaOut`
-- `MaxViT`、`MedFormer`、`MicroViTv2`、`MobileNetv1`、`MobileNetv2`、`MobileNetv3`、`MobileNetv4`、`mobileone`
-- `MobileViGv2`、`MobileViTv1`、`MobileViTv2`、`moe/analysis`、`moe/experts`、`moe/hybrid`、`moe/loss`、`moe/modules`
-- `moe/pruning`、`moe/routers`、`moe/utils`、`MogaNet`、`MogaNet_modular`、`MPViT`、`MSBlock`、`MSCAM`
-- `MSDA`、`MSGDC`、`MSPANet`、`NextViT`、`NextViT_AttnRes`、`NFNet`、`ODConv`、`OREPA`
-- `OREPA_2`、`OrthoNet`、`OverLoCK`、`OverLoCK_modular`、`ParameterNet`、`ParC_ConvNeXtV1`、`ParCNetV2`、`ParCNetV2_modular`
-- `PKINet`、`PKINetv2`、`PolaFormer`、`ppyolo`、`pretrained_vit`、`PVTv2`、`QARepVGG`、`RAVLT`
-- `RCSOSA`、`RDNet`、`RepNeXt`、`RepNeXt_AttnRes`、`REPVGGOREPA`、`repvit`、`RepViT_backbone`、`ResNet_backbone`
-- `ResNet_MoE`、`Retinexformer`、`RetNet`、`RFAConv`、`RIDNet`、`RMT`、`RVB`、`SA_Net`
-- `SAConv`、`SBCFormer`、`ScalableViT`、`SCConv`、`SEAM`、`SENetV1`、`SENetV2`、`SFSConv`
-- `SGFormer`、`ShuffleNetV1`、`ShuffleNetV2`、`SHViT`、`SKConv`、`SlabPVTv2`、`SLaK`、`Slimneck`
-- `Slimneckv2`、`SMT`、`StarNet`、`StarNet_backbone`、`StripNet`、`StripNet_modular`、`STViT`、`SVT`
-- `SwiftFormer`、`SwinTransformer`、`SwinTransformerv2_backbone`、`TaylorFormer`、`TinyViT`、`TransNeXt`、`TransXNet`、`TTT`
-- `UIB`、`UNetv2`、`UniConvNet`、`UniFormer`、`upsample_anything`、`V2M`、`vajra`、`VAN`
-- `VanillaNet`、`VGG_backbone`、`vHeat`、`vHeat_modular`、`vHeat_MoE`、`WaveFormer`、`wtconv/util/wavelet`、`wtconv/wtconv2d`
-- `WTConv`、`WTConvNeXt`
+### 待確認
+- **模組**: `ADNet`、`AgentAttention`、`ALSSyolo`、`ARConv`、`ASFyolo`、`attention_blocks`、`AttnRes`、`bam`
+- **模組**: `biformer`、`BiFPN`、`BinaryAttention`、`C2fGhostModuleDynamicConv`、`CAS_ViT`、`catalog`、`CGA`、`common_utils_mbyolo`
+- **模組**: `ContextGuided`、`Conv2Former`、`ConViT`、`ConvNeXtV1`、`ConvNeXtv2`、`ConvNeXtV2_backbone`、`COSNet`、`CPA`
+- **模組**: `CPUBone_AttnRes`、`CSPHet`、`CSPPC`、`cstyolo`、`DA`、`damoyolo`、`dcnv3`、`DeBiFormer`
+- **模組**: `DecoupleNet`、`DFormerv2`、`DilatedReparam`、`DiT`、`DiverseBranch`、`DSAN`、`DSConv`、`DSConv_module`
+- **模組**: `DWR`、`DySample`、`DySnakeConv`、`EdgeViT`、`EffectiveSE`、`EfficientFormerV2`、`EfficientNet`、`EfficientNetV1_backbone`
+- **模組**: `EfficientNetV2`、`EfficientViM`、`EfficientViT_microsoft`、`EfficientViT_MIT`、`EMO`、`EMOv2`、`EMSC`、`EPSANet`
+- **模組**: `EVC`、`EViT`、`extra_heads`、`F2SoftHG`、`FaNet`、`FasterBlock`、`FasterNet_modular`、`FastViT`
+- **模組**: `FAT`、`FDAM`、`FDConv`、`FDConv_v2`、`FFANet`、`FocalModulation`、`FreqFusion`、`GhostNetv1`
+- **模組**: `GhostNetv2`、`GhostNetv3`、`GLNet`、`GreedyViG`、`GroupMixFormer`、`Haar`、`HAttention`、`HorNet`
+- **模組**: `HVI_CIDNet`、`hyperyolo`、`IAT`、`InceptionNext`、`iRMB`、`KAN`、`kan_convs/fast_kan_conv`、`kan_convs/kacn_conv`
+- **模組**: `kan_convs/kagn_conv`、`kan_convs/kaln_conv`、`kan_convs/kan_conv`、`kan_convs/moe_kan`、`KSFA`、`KW_ResNet`、`LAE`、`LAUDNet`
+- **模組**: `LCA`、`leyolo`、`LSKNet`、`LSNet`、`MALA`、`mamba_yolo`、`MambaNeXt`、`MambaOut`
+- **模組**: `MaxViT`、`MedFormer`、`MicroViTv2`、`MobileNetv1`、`MobileNetv2`、`MobileNetv3`、`MobileNetv4`、`mobileone`
+- **模組**: `MobileViGv2`、`MobileViTv1`、`MobileViTv2`、`moe/analysis`、`moe/experts`、`moe/hybrid`、`moe/loss`、`moe/modules`
+- **模組**: `moe/pruning`、`moe/routers`、`moe/utils`、`MogaNet`、`MogaNet_modular`、`MPViT`、`MSBlock`、`MSCAM`
+- **模組**: `MSDA`、`MSGDC`、`MSPANet`、`NextViT`、`NextViT_AttnRes`、`NFNet`、`ODConv`、`OREPA`
+- **模組**: `OREPA_2`、`OrthoNet`、`OverLoCK`、`OverLoCK_modular`、`ParameterNet`、`ParC_ConvNeXtV1`、`ParCNetV2`、`ParCNetV2_modular`
+- **模組**: `PKINet`、`PKINetv2`、`PolaFormer`、`ppyolo`、`pretrained_vit`、`PVTv2`、`QARepVGG`、`RAVLT`
+- **模組**: `RCSOSA`、`RDNet`、`RepNeXt`、`RepNeXt_AttnRes`、`REPVGGOREPA`、`repvit`、`RepViT_backbone`、`ResNet_backbone`
+- **模組**: `ResNet_MoE`、`Retinexformer`、`RetNet`、`RFAConv`、`RIDNet`、`RMT`、`RVB`、`SA_Net`
+- **模組**: `SAConv`、`SBCFormer`、`ScalableViT`、`SCConv`、`SEAM`、`SENetV1`、`SENetV2`、`SFSConv`
+- **模組**: `SGFormer`、`ShuffleNetV1`、`ShuffleNetV2`、`SHViT`、`SKConv`、`SlabPVTv2`、`SLaK`、`Slimneck`
+- **模組**: `Slimneckv2`、`SMT`、`StarNet`、`StarNet_backbone`、`StripNet`、`StripNet_modular`、`STViT`、`SVT`
+- **模組**: `SwiftFormer`、`SwinTransformer`、`SwinTransformerv2_backbone`、`TaylorFormer`、`TinyViT`、`TransNeXt`、`TransXNet`、`TTT`
+- **模組**: `UIB`、`UNetv2`、`UniConvNet`、`UniFormer`、`upsample_anything`、`V2M`、`vajra`、`VAN`
+- **模組**: `VanillaNet`、`VGG_backbone`、`vHeat`、`vHeat_modular`、`vHeat_MoE`、`WaveFormer`、`wtconv/util/wavelet`、`wtconv/wtconv2d`
+- **模組**: `WTConv`、`WTConvNeXt`
