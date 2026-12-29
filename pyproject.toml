@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ultralytics-pro"
+description = "Windows-compatible Ultralytics fork with an expanded multi-task model catalog"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE", "THIRD_PARTY_LICENSES.md"]
+dynamic = ["version", "dependencies"]
+
+[project.scripts]
+yolo = "ultralytics.cfg:entrypoint"
+ultralytics = "ultralytics.cfg:entrypoint"
+
+[tool.setuptools.dynamic]
+version = {attr = "ultralytics.__version__"}
+dependencies = {file = ["requirements.txt"]}
+
+[tool.setuptools.packages.find]
+include = ["ultralytics", "ultralytics.*"]
+namespaces = true
+
+[tool.setuptools.package-data]
+ultralytics = ["**/*.yaml", "**/*.jpg", "**/*.png", "**/*.ico", "**/*.html", "**/*.sh", "**/*.md"]

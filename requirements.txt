@@ -1,7 +1,30 @@
-# ultralytics==8.4.6
-
-antialiased-cnns 
-ttach 
-ipdb
-fvcore
-torch-dct
+# Windows CPU validation used Python 3.11, torch 2.14 and torchvision 0.29.
+# Install the matching PyTorch / TorchVision CUDA wheels first for GPU training.
+torch>=2.2,<2.15,!=2.4.0
+torchvision>=0.17,<0.30
+numpy>=1.23
+scipy>=1.9
+opencv-python>=4.6
+pillow>=9
+matplotlib>=3.6
+pandas>=1.5
+seaborn>=0.12
+polars>=0.20
+PyYAML>=6.0
+requests>=2.28
+psutil>=5.9
+tqdm>=4.64
+ultralytics-thop>=2.0
+# Legacy timm layer imports and torch.jit.script are used by the custom backbones.
+timm==0.6.13
+einops>=0.7
+fairscale==0.4.13
+fvcore>=0.1.5
+antialiased-cnns==0.3
+torch-dct>=0.1.6
+PyWavelets>=1.5
+# pytorch-wavelets 1.3 imports pkg_resources at runtime.
+setuptools>=70,<81
+pytorch-wavelets==1.3.0
+ttach>=0.0.3
+ipdb>=0.13

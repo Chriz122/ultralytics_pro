@@ -1,0 +1,2 @@
+include requirements.txt README_en.md
+recursive-include ultralytics *.yaml *.jpg *.png *.ico *.html *.sh *.md
