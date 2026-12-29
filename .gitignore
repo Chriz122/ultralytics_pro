@@ -6,6 +6,7 @@ __pycache__/
 # VSCode / IDE 設定
 .vscode/
 .idea/
+.check/
 
 # 虛擬環境
 venv/
