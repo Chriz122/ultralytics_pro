@@ -3729,6 +3729,39 @@ def _catalog_yaml(path: Path) -> Path | None:
     return path if path.is_file() else None
 
 
+def _legacy_model_path(path: Path) -> Path:
+    """Map old catalog names before task and scale selection. Explicit local files take precedence."""
+    if path.is_file():
+        return path
+    folder = path.parent
+    if folder.name == "Classtify":
+        return folder.parent / "Classify" / path.name
+    if path.name.startswith("HEYDet-"):
+        if folder.parent.name == "HEYDet":
+            folder = folder.parent.with_name("HEIDet") / folder.name
+        return folder / path.name.replace("HEYDet-", "HEIDet-", 1)
+    if "-MobiloeNetv4-" in path.name:
+        return path.with_name(path.name.replace("-MobiloeNetv4-", "-MobileNetv4-"))
+
+    # The old names were also used by detection and OBB models. Only redirect the affected task.
+    stem = path.stem
+    base = re.sub(r"^(yolov\d+)[ntsmblx](?=-)", r"\1", stem)
+    if folder.name == "Classify" and base == "yolov5-p6":
+        stem = stem.removesuffix("-p6") + "-cls-p6"
+    elif folder.name == "Pose" and base in {
+        "yolov5-LeakyReLU-obb", "yolov8-hornet-backbone-obb", "yolov8-hornet-neck-obb",
+        "yolov8-RepVGG-A1-backbone-obb", "yolov8-RepNCSPELAN", "Vajrav1-l", "Vajrav1-m", "Vajrav1-n",
+    }:
+        stem = stem.removesuffix("-obb") + "-pose"
+    elif folder.name == "Segment" and base in {
+        "yolov5-LeakyReLU", "yolov6-4.0-GAMAttention", "yolov8-RepNCSPELAN", "yolov8-SegNextAttention",
+    }:
+        stem += "-seg"
+    elif base == "yolov11-FasterNet-CCFM" and (folder.name == "Pose" or folder == Path(".")):
+        stem += "-pose"
+    return path.with_stem(stem)
+
+
 def yaml_model_load(path):
     """Load a YOLOv8 model from a YAML file.
 
@@ -3738,10 +3771,7 @@ def yaml_model_load(path):
     Returns:
         (dict): Model dictionary.
     """
-    path = Path(path)
-    # Normalize the former YOLO26 folder before resolving scales and recording the YAML path.
-    if path.parent.name == "Classtify" and not path.is_file():
-        path = path.parent.parent / "Classify" / path.name
+    path = _legacy_model_path(Path(path))
     if path.stem in (f"yolov{d}{x}6" for x in "ntsmblx" for d in (5, 8)):
         new_stem = re.sub(r"(\d+)([ntsmblx])6(.+)?$", r"\1\2-p6\3", path.stem)
         LOGGER.warning(f"Ultralytics YOLO P6 models now use -p6 suffix. Renaming {path.stem} to {new_stem}.")
