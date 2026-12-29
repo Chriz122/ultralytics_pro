@@ -41,6 +41,15 @@ compile: False # (bool | str) enable torch.compile() backend='inductor'; True="d
 
 # Segmentation
 overlap_mask: True # (bool) merge instance masks into one mask during training (segment only)
+dfine_seg_pretrained: # (bool | str, optional) auto or path to official dfine_seg_<scale>_coco.pt initialization
+dfine_seg_backbone_lr: # (float, optional) HGNetv2 LR; inferred from D-FINE-seg scale when unset
+loopdvr_pretrained: # (bool | str, optional) auto or local .pth for the LoopDVR backbone only
+gtr_pretrained: # (bool | str, optional) auto, obj365, coco or local GTR .pth checkpoint
+
+# Oriented detection
+rio_obb_pretrained: # (bool | str, optional) auto|dota_1_ss|diorr|aitodr or local RiO-DETRv2 .pth initialization
+rio_obb_backbone_lr: # (float, optional) HGNetv2 LR; inferred from the RiO-DETRv2 model scale when unset
+
 mask_ratio: 4 # (int) mask downsample ratio (segment only)
 
 # Classification
@@ -101,6 +110,7 @@ momentum: 0.937 # (float) SGD momentum or Adam beta1
 weight_decay: 0.0005 # (float) weight decay (L2 regularization)
 warmup_epochs: 3.0 # (float) warmup epochs (fractions allowed)  default 3.0 
 warmup_momentum: 0.8 # (float) initial momentum during warmup
+clip_grad: 10.0 # (float) gradient norm limit, set to 0.1 by selected RT-DETR trainers
 warmup_bias_lr: 0.1 # (float) bias learning rate during warmup
 box: 7.5 # (float) box loss gain
 cls: 0.5 # (float) classification loss gain

@@ -8,6 +8,7 @@ from typing import Any
 import torch
 
 from ultralytics.data.build import load_inference_source
+from ultralytics.nn.tasks import is_rtdetr_head, yaml_model_load
 from ultralytics.engine.model import Model
 from ultralytics.models import yolo
 from ultralytics.nn.tasks import (
@@ -63,7 +64,15 @@ class YOLO(Model):
             verbose (bool): Display model info on load.
         """
         path = Path(model if isinstance(model, (str, Path)) else "")
-        if "-world" in path.stem and path.suffix in {".pt", ".yaml", ".yml"}:  # if YOLOWorld PyTorch model
+        if path.suffix in {".yaml", ".yml"} and is_rtdetr_head(yaml_model_load(path)["head"][-1][2]):
+            # Select the RT-DETR core and task pipeline before a YOLO model is constructed.
+            # Integrated heads such as RiOv2OBBDecoder need their own loss and target handling.
+            from ultralytics import RTDETR
+
+            new_instance = RTDETR(path, task=task, verbose=verbose)
+            self.__class__ = type(new_instance)
+            self.__dict__ = new_instance.__dict__
+        elif "-world" in path.stem and path.suffix in {".pt", ".yaml", ".yml"}:  # if YOLOWorld PyTorch model
             new_instance = YOLOWorld(path, verbose=verbose)
             self.__class__ = type(new_instance)
             self.__dict__ = new_instance.__dict__

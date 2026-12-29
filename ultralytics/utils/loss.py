@@ -1001,6 +1001,481 @@ class v8PoseLoss(v8DetectionLoss):
         return kpts_loss, kpts_obj_loss
 
 
+class MLECCLoss(nn.Module):
+    """Maximum Likelihood Estimation loss for Coordinate Classification."""
+    def __init__(self, reduction: str = 'mean', mode: str = 'log', loss_weight: float = 1.0):
+        super().__init__()
+        self.reduction = reduction
+        self.mode = mode
+        self.loss_weight = loss_weight
+
+    def forward(self, outputs, targets, target_weight=None):
+        prob = 1.0
+        for o, t in zip(outputs, targets):
+            prob *= (o * t).sum(dim=-1)
+
+        if self.mode == 'linear':
+            loss = 1.0 - prob
+        elif self.mode == 'square':
+            loss = 1.0 - prob.pow(2)
+        elif self.mode == 'log':
+            loss = -torch.log(prob + 1e-4)
+
+        loss[torch.isnan(loss)] = 0.0
+
+        if target_weight is not None:
+            for i in range(loss.ndim - target_weight.ndim):
+                target_weight = target_weight.unsqueeze(-1)
+            loss = loss * target_weight
+
+        if self.reduction == 'sum':
+            loss = loss.sum()
+        elif self.reduction == 'mean':
+            loss = loss.mean()
+
+        return loss * self.loss_weight
+
+class RTMOPoseLoss(v8DetectionLoss):
+    """Criterion class for computing training losses for YOLO pose estimation with RTMO strategy."""
+
+    def __init__(self, model: torch.nn.Module, tal_topk: int = 10, tal_topk2: int = 10):  # model must be de-paralleled
+        """Initialize v8PoseLoss with model parameters and keypoint-specific loss functions."""
+        super().__init__(model, tal_topk, tal_topk2)
+        self.model = model
+        self.current_epoch = 0
+        self.kpt_shape = model.model[-1].kpt_shape
+        self.pose_vec_channels = model.model[-1].pose_vec_channels
+        self.bce_pose = nn.BCEWithLogitsLoss()
+        is_pose = self.kpt_shape == [17, 3]
+        nkpt = self.kpt_shape[0]  # number of keypoints
+        sigmas = torch.from_numpy(OKS_SIGMA).to(self.device) if is_pose else torch.ones(nkpt, device=self.device) / nkpt
+
+        self.keypoint_loss = KeypointLoss(sigmas=sigmas)
+        self.mle_loss = MLECCLoss()
+        self.bbox_padding = 1.25
+
+        # Two-stage Training 設定 (可根據實際總 epoch 調整)
+        self.stage2_epoch = int(self.hyp.epochs*7/15)  # 論文中 COCO 訓練前 280 epochs 屬第一階段   (280, 600)   7:15
+
+    def loss(self, preds: dict[str, torch.Tensor], batch: dict[str, torch.Tensor]) -> tuple[torch.Tensor, torch.Tensor]:
+        """Calculate the total loss and detach it for pose estimation."""
+        pred_kpts_features = preds["kpts"]  # [bs, out_channels, anchors] (DCC特徵)
+        pred_proxy_kpts = preds["proxy_kpts"]                     # [bs, K*2, anchors] (Proxy回歸)
+
+        # 保持 6 個 loss:[box, kpt_proxy, kpt_visibility, cls, dfl, mle]
+        loss = torch.zeros(6, device=self.device)
+
+        batch_size, _, anchors = pred_proxy_kpts.shape
+        K = self.kpt_shape[0]
+
+        # --- 為了讓 SimOTA 正確運作，我們必須把 proxy 組裝成 YOLO 標準格式 [x, y, v, ...] ---
+        assigner_kpts = torch.zeros((batch_size, K * (2 if self.kpt_shape[1]==2 else 3), anchors), device=self.device)
+        assigner_kpts[:, 0::(2 if self.kpt_shape[1]==2 else 3), :] = pred_proxy_kpts[:, 0::2, :] # x
+        assigner_kpts[:, 1::(2 if self.kpt_shape[1]==2 else 3), :] = pred_proxy_kpts[:, 1::2, :] # y
+        if self.kpt_shape[1] == 3:
+            # Visibility 使用 DCC 那邊的輸出
+            assigner_kpts[:, 2::3, :] = pred_kpts_features[:, self.pose_vec_channels:, :]
+
+        preds_for_assigner = preds.copy()
+        preds_for_assigner["kpts"] = assigner_kpts
+
+        # 這裡將使用 proxy 分支進行 SimOTA 樣本分配
+        (fg_mask, target_gt_idx, target_bboxes, anchor_points, stride_tensor), det_loss, _ = (
+            self.get_assigned_targets_and_loss(preds_for_assigner, batch)
+        )
+        loss[0], loss[3], loss[4] = det_loss[0], det_loss[1], det_loss[2]
+
+        imgsz = torch.tensor(preds["feats"][0].shape[2:], device=self.device, dtype=pred_proxy_kpts.dtype) * self.stride[0]
+
+        # Keypoint loss
+        if fg_mask.sum():
+            keypoints = batch["keypoints"].to(self.device).float().clone()
+            keypoints[..., 0] *= imgsz[1]
+            keypoints[..., 1] *= imgsz[0]
+
+            # 從模型環境獲取當前 Epoch (若無則預設為 0，即永遠第一階段)
+            # current_epoch = getattr(self.model, 'epoch', 0)
+
+            loss[1], loss[2], loss[5] = self.calculate_keypoints_loss(
+                fg_mask,
+                target_gt_idx,
+                keypoints,
+                batch["batch_idx"].view(-1, 1),
+                stride_tensor,
+                target_bboxes,
+                pred_kpts_features.permute(0, 2, 1).contiguous(),
+                pred_proxy_kpts.permute(0, 2, 1).contiguous(),
+                anchor_points,
+                # self.current_epoch
+            )
+
+        # ==========================================
+        # ★ 論文 Section 3.3 的 Loss 權重 ★
+        # ==========================================
+        if self.current_epoch < self.stage2_epoch:
+            # loss[0] *= 5.0   # λ1 (Bbox IoU Loss) = 5
+            loss[5] *= 0.01   # λ2 (MLE Loss on DCC) = 5
+            loss[1] *= 30.0  # λ3 (Proxy OKS Loss) = 10
+            # loss[3] *= 2.0   # λ4 (Cls Varifocal Loss) = 2
+        else:
+            loss[5] *= 5.0  # λ2 (MLE Loss on DCC) = 5
+            loss[1] *= 10.0  # λ3 (Proxy OKS Loss) = 10
+            loss[3] *= 2.0   # λ4 (Cls Varifocal Loss) = 2
+
+        # loss[2] *= getattr(self.hyp, 'kobj', 1.0) # Vis loss 論文未提權重，維持預設
+        loss[2] *= self.hyp.kobj  # kobj gain
+
+        return loss * batch_size, loss.detach()  # loss(box, pose, kobj, cls, dfl)
+
+    @staticmethod
+    def kpts_decode(anchor_points: torch.Tensor, pred_kpts: torch.Tensor) -> torch.Tensor:
+        """Decode predicted keypoints to image coordinates."""
+        y = pred_kpts.clone()
+        y[..., :2] *= 2.0
+        y[..., 0] += anchor_points[:, [0]] - 0.5
+        y[..., 1] += anchor_points[:, [1]] - 0.5
+        return y
+
+    def _select_target_keypoints(
+        self,
+        keypoints: torch.Tensor,
+        batch_idx: torch.Tensor,
+        target_gt_idx: torch.Tensor,
+        masks: torch.Tensor,
+    ) -> torch.Tensor:
+        """Select target keypoints for each anchor based on batch index and target ground truth index.
+
+        Args:
+            keypoints (torch.Tensor): Ground truth keypoints, shape (N_kpts_in_batch, N_kpts_per_object, kpts_dim).
+            batch_idx (torch.Tensor): Batch index tensor for keypoints, shape (N_kpts_in_batch, 1).
+            target_gt_idx (torch.Tensor): Index tensor mapping anchors to ground truth objects, shape (BS, N_anchors).
+            masks (torch.Tensor): Binary mask tensor indicating object presence, shape (BS, N_anchors).
+
+        Returns:
+            (torch.Tensor): Selected keypoints tensor, shape (BS, N_anchors, N_kpts_per_object, kpts_dim).
+        """
+        batch_idx = batch_idx.flatten()
+        batch_size = len(masks)
+
+        # Find the maximum number of keypoints in a single image
+        max_kpts = torch.unique(batch_idx, return_counts=True)[1].max()
+
+        # Create a tensor to hold batched keypoints
+        batched_keypoints = torch.zeros(
+            (batch_size, max_kpts, keypoints.shape[1], keypoints.shape[2]), device=keypoints.device
+        )
+
+        # Vectorized fill: compute within-batch position for each keypoint using cumulative offsets
+        batch_idx_long = batch_idx.long()
+        offsets = torch.zeros(batch_size + 1, dtype=torch.long, device=keypoints.device)
+        offsets.scatter_add_(0, batch_idx_long + 1, torch.ones_like(batch_idx_long))
+        offsets = offsets.cumsum(0)
+        within_idx = torch.arange(len(batch_idx), device=keypoints.device) - offsets[batch_idx_long]
+        batched_keypoints[batch_idx_long, within_idx] = keypoints
+
+        # Expand dimensions of target_gt_idx to match the shape of batched_keypoints
+        target_gt_idx_expanded = target_gt_idx.unsqueeze(-1).unsqueeze(-1)
+
+        # Use target_gt_idx_expanded to select keypoints from batched_keypoints
+        selected_keypoints = batched_keypoints.gather(
+            1, target_gt_idx_expanded.expand(-1, -1, keypoints.shape[1], keypoints.shape[2])
+        )
+
+        return selected_keypoints
+
+    def calculate_keypoints_loss(
+        self,
+        masks: torch.Tensor,
+        target_gt_idx: torch.Tensor,
+        keypoints: torch.Tensor,
+        batch_idx: torch.Tensor,
+        stride_tensor: torch.Tensor,
+        target_bboxes: torch.Tensor,
+        pred_kpts_features: torch.Tensor,
+        pred_proxy_kpts: torch.Tensor,
+        anchor_points: torch.Tensor,
+        # current_epoch_2: int
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+
+        selected_keypoints = self._select_target_keypoints(keypoints, batch_idx, target_gt_idx, masks)
+
+        proxy_loss = torch.tensor(0.0, device=masks.device)
+        kpts_obj_loss = torch.tensor(0.0, device=masks.device)
+        mle_loss = torch.tensor(0.0, device=masks.device)
+
+        if masks.any():
+            gt_kpt = selected_keypoints[masks]
+            pred_kpt_feat = pred_kpts_features[masks]
+            pred_proxy = pred_proxy_kpts[masks]
+
+            pose_vecs = pred_kpt_feat[:, :self.pose_vec_channels]
+            pred_vis = pred_kpt_feat[:, self.pose_vec_channels:] if self.kpt_shape[1] == 3 else None
+
+            dtype = pose_vecs.dtype
+
+            target_bboxes_pos = target_bboxes[masks]
+            center = (target_bboxes_pos[:, :2] + target_bboxes_pos[:, 2:]) / 2.0
+            scale = (target_bboxes_pos[:, 2:] - target_bboxes_pos[:, :2]) * self.bbox_padding
+            bbox_cs = torch.cat([center, scale], dim=-1).to(dtype)
+
+            batch_size = masks.shape[0]  # Image batch size
+
+            # [修正] 展開 anchor 與 stride，以便用 shape 為[bs, anchors] 的 masks 進行安全索引
+            # 展開後的 anchor_points_pos 與 stride_tensor_pos 的 shape 將會是 [N, 2] 和 [N, 1]
+            grids = (anchor_points * stride_tensor).unsqueeze(0).expand(batch_size, -1, -1)[masks].to(dtype)
+            anchor_points_pos = anchor_points.unsqueeze(0).expand(batch_size, -1, -1)[masks].to(dtype)
+            stride_tensor_pos = stride_tensor.unsqueeze(0).expand(batch_size, -1, -1)[masks].to(dtype)
+
+            # --- 1. 計算 MLE Loss (作用於 DCC 分支) ---
+            kpt_cc_preds, pred_hms, sigmas = self.model.model[-1].dcc.forward_train(pose_vecs, bbox_cs, grids)
+            real_area = (target_bboxes_pos[:, 2:] - target_bboxes_pos[:, :2]).prod(1, keepdim=True).to(dtype)
+            target_hms = self.model.model[-1].dcc.generate_target_heatmap(gt_kpt[..., :2].to(dtype), bbox_cs, sigmas, real_area.squeeze(1))
+
+            kpt_mask = gt_kpt[..., 2] != 0 if gt_kpt.shape[-1] == 3 else torch.full_like(gt_kpt[..., 0], True)
+            kpt_mask_dtype = kpt_mask.to(dtype)
+
+            mle_loss = self.mle_loss(pred_hms, target_hms, kpt_mask_dtype)
+
+            # --- 2. 計算 Proxy Loss (作用於輕量級回歸分支) ---
+            # [修正] view 的第一個維度改成 -1 (自動推斷正樣本數 N)
+            # 並套用修正後的 anchor_points_pos 和 stride_tensor_pos 來解碼
+            pred_proxy_decoded = (pred_proxy.view(-1, self.kpt_shape[0], 2) * 2.0 - 0.5 + anchor_points_pos.unsqueeze(1)) * stride_tensor_pos.unsqueeze(1)
+
+            # ★ 兩階段訓練切換 ★
+            if self.current_epoch < self.stage2_epoch:
+                # 第一階段：Proxy 學習真實標籤
+                proxy_target = gt_kpt.to(dtype)
+            else:
+                # 第二階段：Proxy 學習 DCC 預測出的高精度坐標
+                proxy_target = gt_kpt.clone().to(dtype)
+                proxy_target[..., :2] = kpt_cc_preds.detach()
+
+            proxy_loss = self.keypoint_loss(pred_proxy_decoded, proxy_target, kpt_mask_dtype, real_area)
+
+            # --- 3. 計算 Vis Loss ---
+            if pred_vis is not None:
+                kpts_obj_loss = self.bce_pose(pred_vis, kpt_mask.float())
+
+        return proxy_loss, kpts_obj_loss, mle_loss
+
+
+class RLEPoseLoss(v8DetectionLoss):
+    """Criterion class for computing training losses for YOLOv8 pose estimation with Rle-Oks Loss support."""
+
+    def __init__(self, model, tal_topk: int = 10, tal_topk2: int = 10):  # model must be de-paralleled
+        """Initialize v8PoseLoss with model parameters and keypoint-specific loss functions."""
+        super().__init__(model, tal_topk, tal_topk2)
+        self.kpt_shape = model.model[-1].kpt_shape
+        self.bce_pose = nn.BCEWithLogitsLoss()
+        is_pose = self.kpt_shape == [17, 3]
+        nkpt = self.kpt_shape[0]  # number of keypoints
+        sigmas = torch.from_numpy(OKS_SIGMA).to(self.device) if is_pose else torch.ones(nkpt, device=self.device) / nkpt
+        self.keypoint_loss = KeypointLoss(sigmas=sigmas)
+
+        # --- Rle-Oks Loss Components ---
+        self.flow_model = model.model[-1].flow_model if hasattr(model.model[-1], "flow_model") else None
+        if self.flow_model is not None:
+            self.rle_loss = RLELoss(use_target_weight=True).to(self.device)
+            self.target_weights = (
+                torch.from_numpy(RLE_WEIGHT).to(self.device) if is_pose else torch.ones(nkpt, device=self.device)
+            )
+
+    def loss(self, preds: dict[str, torch.Tensor], batch: dict[str, torch.Tensor]) -> tuple[torch.Tensor, torch.Tensor]:
+        """Calculate the total loss and detach it for pose estimation."""
+        pred_kpts = preds["kpts"].permute(0, 2, 1).contiguous()
+        has_rle = getattr(self, "rle_loss", None) is not None
+        loss = torch.zeros(6 if has_rle else 5, device=self.device)  # box, cls, dfl, kpt_location, kpt_visibility, rle
+        (fg_mask, target_gt_idx, target_bboxes, anchor_points, stride_tensor), det_loss, _ = (
+            self.get_assigned_targets_and_loss(preds, batch)
+        )
+        loss[0], loss[3], loss[4] = det_loss[0], det_loss[1], det_loss[2]
+
+        batch_size = pred_kpts.shape[0]
+        imgsz = torch.tensor(preds["feats"][0].shape[2:], device=self.device, dtype=pred_kpts.dtype) * self.stride[0]
+
+        pred_kpts = pred_kpts.view(batch_size, -1, *self.kpt_shape)  # (b, h*w, 17, 3)
+
+        if has_rle and preds.get("kpts_sigma", None) is not None:
+            pred_sigma = preds["kpts_sigma"].permute(0, 2, 1).contiguous()
+            pred_sigma = pred_sigma.view(batch_size, -1, self.kpt_shape[0], 2)  # (b, h*w, 17, 2)
+            pred_kpts = torch.cat([pred_kpts, pred_sigma], dim=-1)  # (b, h*w, 17, 5)
+
+        # Pboxes
+        pred_kpts = self.kpts_decode(anchor_points, pred_kpts)
+
+        # Bbox loss
+        if fg_mask.sum():
+            keypoints = batch["keypoints"].to(self.device).float().clone()
+            keypoints[..., 0] *= imgsz[1]
+            keypoints[..., 1] *= imgsz[0]
+
+            keypoints_loss = self.calculate_keypoints_loss(
+                fg_mask,
+                target_gt_idx,
+                keypoints,
+                batch["batch_idx"].view(-1, 1),
+                stride_tensor,
+                target_bboxes,
+                pred_kpts,
+            )
+            loss[1] = keypoints_loss[0]
+            loss[2] = keypoints_loss[1]
+            if has_rle:
+                loss[5] = keypoints_loss[2]
+
+        loss[1] *= self.hyp.pose  # pose gain
+        loss[2] *= self.hyp.kobj  # kobj gain
+
+        return loss * batch_size, loss.detach()  # loss(box, pose, kobj, cls, dfl)
+
+    @staticmethod
+    def kpts_decode(anchor_points: torch.Tensor, pred_kpts: torch.Tensor) -> torch.Tensor:
+        """Decode predicted keypoints to image coordinates."""
+        y = pred_kpts.clone()
+        y[..., 0] += anchor_points[:, [0]]
+        y[..., 1] += anchor_points[:, [1]]
+        return y
+
+    def calculate_rle_loss(self, pred_kpt: torch.Tensor, gt_kpt: torch.Tensor, kpt_mask: torch.Tensor) -> torch.Tensor:
+        """Calculate the RLE (Residual Log-likelihood Estimation) loss for keypoints.
+
+        Args:
+            pred_kpt (torch.Tensor): Predicted keypoints with sigma, shape (N, kpts_dim) where kpts_dim >= 4.
+            gt_kpt (torch.Tensor): Ground truth keypoints, shape (N, kpts_dim).
+            kpt_mask (torch.Tensor): Mask for valid keypoints, shape (N, num_keypoints).
+
+        Returns:
+            (torch.Tensor): The RLE loss.
+        """
+        pred_kpt_visible = pred_kpt[kpt_mask]
+        gt_kpt_visible = gt_kpt[kpt_mask]
+        pred_coords = pred_kpt_visible[:, 0:2]
+        pred_sigma = pred_kpt_visible[:, -2:]
+        gt_coords = gt_kpt_visible[:, 0:2]
+
+        target_weights = self.target_weights.unsqueeze(0).repeat(kpt_mask.shape[0], 1)
+        target_weights = target_weights[kpt_mask]
+
+        pred_sigma = pred_sigma.sigmoid()
+        error = (pred_coords - gt_coords) / (pred_sigma + 1e-9)
+
+        # Filter out NaN and Inf values to prevent MultivariateNormal validation errors
+        valid_mask = ~(torch.isnan(error) | torch.isinf(error)).any(dim=-1)
+        if not valid_mask.any():
+            return torch.tensor(0.0, device=pred_kpt.device)
+
+        error = error[valid_mask]
+        error = error.clamp(-100, 100)  # Prevent numerical instability
+        pred_sigma = pred_sigma[valid_mask]
+        target_weights = target_weights[valid_mask]
+
+        log_phi = self.flow_model.log_prob(error)
+
+        return self.rle_loss(pred_sigma, log_phi, error, target_weights)
+
+    def _select_target_keypoints(
+            self,
+            keypoints: torch.Tensor,
+            batch_idx: torch.Tensor,
+            target_gt_idx: torch.Tensor,
+            masks: torch.Tensor,
+        ) -> torch.Tensor:
+            """Select target keypoints for each anchor based on batch index and target ground truth index.
+
+            Args:
+                keypoints (torch.Tensor): Ground truth keypoints, shape (N_kpts_in_batch, N_kpts_per_object, kpts_dim).
+                batch_idx (torch.Tensor): Batch index tensor for keypoints, shape (N_kpts_in_batch, 1).
+                target_gt_idx (torch.Tensor): Index tensor mapping anchors to ground truth objects, shape (BS, N_anchors).
+                masks (torch.Tensor): Binary mask tensor indicating object presence, shape (BS, N_anchors).
+
+            Returns:
+                (torch.Tensor): Selected keypoints tensor, shape (BS, N_anchors, N_kpts_per_object, kpts_dim).
+            """
+            batch_idx = batch_idx.flatten()
+            batch_size = len(masks)
+
+            # Find the maximum number of keypoints in a single image
+            max_kpts = torch.unique(batch_idx, return_counts=True)[1].max()
+
+            # Create a tensor to hold batched keypoints
+            batched_keypoints = torch.zeros(
+                (batch_size, max_kpts, keypoints.shape[1], keypoints.shape[2]), device=keypoints.device
+            )
+
+            # Vectorized fill: compute within-batch position for each keypoint using cumulative offsets
+            batch_idx_long = batch_idx.long()
+            offsets = torch.zeros(batch_size + 1, dtype=torch.long, device=keypoints.device)
+            offsets.scatter_add_(0, batch_idx_long + 1, torch.ones_like(batch_idx_long))
+            offsets = offsets.cumsum(0)
+            within_idx = torch.arange(len(batch_idx), device=keypoints.device) - offsets[batch_idx_long]
+            batched_keypoints[batch_idx_long, within_idx] = keypoints
+
+            # Expand dimensions of target_gt_idx to match the shape of batched_keypoints
+            target_gt_idx_expanded = target_gt_idx.unsqueeze(-1).unsqueeze(-1)
+
+            # Use target_gt_idx_expanded to select keypoints from batched_keypoints
+            selected_keypoints = batched_keypoints.gather(
+                1, target_gt_idx_expanded.expand(-1, -1, keypoints.shape[1], keypoints.shape[2])
+            )
+
+            return selected_keypoints
+
+    def calculate_keypoints_loss(
+        self,
+        masks: torch.Tensor,
+        target_gt_idx: torch.Tensor,
+        keypoints: torch.Tensor,
+        batch_idx: torch.Tensor,
+        stride_tensor: torch.Tensor,
+        target_bboxes: torch.Tensor,
+        pred_kpts: torch.Tensor,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Calculate the keypoints loss for the model.
+
+        This function calculates the keypoints loss and keypoints object loss for a given batch. The keypoints loss is
+        based on the difference between the predicted keypoints and ground truth keypoints. The keypoints object loss is
+        a binary classification loss that classifies whether a keypoint is present or not.
+
+        Args:
+            masks (torch.Tensor): Binary mask tensor indicating object presence, shape (BS, N_anchors).
+            target_gt_idx (torch.Tensor): Index tensor mapping anchors to ground truth objects, shape (BS, N_anchors).
+            keypoints (torch.Tensor): Ground truth keypoints, shape (N_kpts_in_batch, N_kpts_per_object, kpts_dim).
+            batch_idx (torch.Tensor): Batch index tensor for keypoints, shape (N_kpts_in_batch, 1).
+            stride_tensor (torch.Tensor): Stride tensor for anchors, shape (N_anchors, 1).
+            target_bboxes (torch.Tensor): Ground truth boxes in (x1, y1, x2, y2) format, shape (BS, N_anchors, 4).
+            pred_kpts (torch.Tensor): Predicted keypoints, shape (BS, N_anchors, N_kpts_per_object, kpts_dim).
+
+        Returns:
+            kpts_loss (torch.Tensor): The keypoints loss.
+            kpts_obj_loss (torch.Tensor): The keypoints object loss.
+        """
+        # Select target keypoints using helper method
+        selected_keypoints = self._select_target_keypoints(keypoints, batch_idx, target_gt_idx, masks)
+
+        # Divide coordinates by stride
+        selected_keypoints[..., :2] /= stride_tensor.view(1, -1, 1, 1)
+
+        kpts_loss = 0
+        kpts_obj_loss = 0
+        rle_loss = 0
+
+        if masks.any():
+            target_bboxes /= stride_tensor
+            gt_kpt = selected_keypoints[masks]
+            area = xyxy2xywh(target_bboxes[masks])[:, 2:].prod(1, keepdim=True)
+            pred_kpt = pred_kpts[masks]
+            kpt_mask = gt_kpt[..., 2] != 0 if gt_kpt.shape[-1] == 3 else torch.full_like(gt_kpt[..., 0], True)
+            kpts_loss = self.keypoint_loss(pred_kpt, gt_kpt, kpt_mask, area)  # pose loss
+
+            # Rle Loss 判斷
+            if getattr(self, "rle_loss", None) is not None and (pred_kpt.shape[-1] == 4 or pred_kpt.shape[-1] == 5):
+                rle_loss = self.calculate_rle_loss(pred_kpt, gt_kpt, kpt_mask)
+
+            if pred_kpt.shape[-1] == 3 or pred_kpt.shape[-1] == 5:
+                kpts_obj_loss = self.bce_pose(pred_kpt[..., 2], kpt_mask.float())  # keypoint obj loss
+
+        return kpts_loss, kpts_obj_loss, rle_loss
+
 class PoseLoss26(v8PoseLoss):
     """Criterion class for computing training losses for YOLOv8 pose estimation with RLE loss support."""
 

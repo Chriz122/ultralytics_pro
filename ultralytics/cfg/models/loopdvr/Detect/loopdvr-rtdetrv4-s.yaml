@@ -1,0 +1,35 @@
+# Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license
+# LoopDVR backbone, visible AIFI/FPN/PAN, recurrent detect decoder.
+
+nc: 80
+scale: s
+
+backbone:
+  - [-1, 1, ImageNetNormalize, []] # 0
+  # [embed_dim, heads, ffn_ratio, proj_dim, group_sizes, interaction_indexes, adapter_hidden_dim]
+  - [-1, 1, LoopDVRBackbone, [192, 3, 4.0, null, [2, 2, 2, 3, 2, 1], [10, 11], 192]] # 1
+  - [1, 1, Index, [192, 0]] # 2 P3/8
+  - [1, 1, Index, [192, 1]] # 3 P4/16
+  - [1, 1, Index, [192, 2]] # 4 P5/32
+
+head:
+  - [2, 1, RTDETRv4InputProj, [256]] # 5 P3 projection
+  - [3, 1, RTDETRv4InputProj, [256]] # 6 P4 projection
+  - [4, 1, RTDETRv4InputProj, [256]] # 7 P5 projection
+  - [-1, 1, AIFI, [1024, 8]] # 8 P5 attention
+  - [-1, 1, RTDETRv4InputProj, [256]] # 9 Y5
+  - [-1, 1, nn.Upsample, [null, 2, nearest]] # 10
+  - [[-1, 6], 1, Concat, [1]] # 11
+  - [-1, 1, RTDETRv4RepNCSPELAN4, [256, 512, 64, 1, false, silu]] # 12 FPN P4
+  - [-1, 1, RTDETRv4InputProj, [256]] # 13 Y4
+  - [-1, 1, nn.Upsample, [null, 2, nearest]] # 14
+  - [[-1, 5], 1, Concat, [1]] # 15
+  - [-1, 1, RTDETRv4RepNCSPELAN4, [256, 512, 64, 1, false, silu]] # 16 FPN P3
+  - [-1, 1, RTDETRv4SCDown, [256, 3, 2, silu]] # 17
+  - [[-1, 13], 1, Concat, [1]] # 18
+  - [-1, 1, RTDETRv4RepNCSPELAN4, [256, 512, 64, 1, false, silu]] # 19 PAN P4
+  - [-1, 1, RTDETRv4SCDown, [256, 3, 2, silu]] # 20
+  - [[-1, 9], 1, Concat, [1]] # 21
+  - [-1, 1, RTDETRv4RepNCSPELAN4, [256, 512, 64, 1, false, silu]] # 22 PAN P5
+  # Last two arguments are group_sizes and adapter_hidden_dim.
+  - [[16, 19, 22], 1, LoopRTDETRv4DetectDecoder, [nc, 300, 100, 4, 1024, 4.0, [2, 2], 256]] # 23 P3/P4/P5

@@ -728,7 +728,22 @@ class BaseTrainer:
     def optimizer_step(self):
         """Perform a single step of the training optimizer with gradient clipping and EMA update."""
         self.scaler.unscale_(self.optimizer)  # unscale gradients
-        torch.nn.utils.clip_grad_norm_(self.model.parameters(), max_norm=10.0)
+        grad_norm = torch.nn.utils.clip_grad_norm_(self.model.parameters(), max_norm=float(self.args.clip_grad))
+        if getattr(self, "guard_nonfinite_gradients", False):
+            if not torch.isfinite(grad_norm):
+                # Discard the entire accumulated step, including momentum and EMA updates. unscale_ has
+                # already recorded overflows, so GradScaler can lower its scale without calling step().
+                self.optimizer.zero_grad()
+                self.scaler.update()
+                self._skipped_steps = getattr(self, "_skipped_steps", 0) + 1
+                LOGGER.warning(f"LoopDVR skipped optimizer and EMA update due to non-finite gradients ({self._skipped_steps}).")
+                if self._skipped_steps >= (16 if self.scaler.is_enabled() else 3):
+                    raise FloatingPointError(
+                        "LoopDVR gradients remain non-finite. Check weights and labels, then restart with "
+                        "amp=False optimizer=AdamW lr0=0.0001 warmup_bias_lr=0.0 clip_grad=0.1."
+                    )
+                return
+            self._skipped_steps = 0
         self.scaler.step(self.optimizer)
         self.scaler.update()
         self.optimizer.zero_grad()

@@ -1,0 +1,35 @@
+# Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license
+# RT-DETRv4-M: YAML-visible HGNetv2-B2 + AIFI/CCFM + D-FINE detection decoder.
+
+nc: 80
+scale: m
+
+backbone:
+  # [from, repeats, module, args]
+  - [-1, 1, ImageNetNormalize, []] # 0 input normalization
+  - [-1, 1, HGNetv2Stem, [24, 32, true]] # 1 stem, P2/4
+  - [-1, 1, HGNetv2Stage, [32, 96, 1, 4, false, false, 3, true]] # 2 stage 1, P2/4
+  - [-1, 1, HGNetv2Stage, [64, 384, 1, 4, true, false, 3, true]] # 3 stage 2, P3/8
+  - [-1, 1, HGNetv2Stage, [128, 768, 3, 4, true, true, 5, true]] # 4 stage 3, P4/16
+  - [-1, 1, HGNetv2Stage, [256, 1536, 1, 4, true, true, 5, true]] # 5 stage 4, P5/32
+
+head:
+  - [3, 1, RTDETRv4InputProj, [256]] # 6 P3 projection
+  - [4, 1, RTDETRv4InputProj, [256]] # 7 P4 projection
+  - [5, 1, RTDETRv4InputProj, [256]] # 8 P5 projection
+  - [-1, 1, AIFI, [1024, 8]] # 9 AIFI on P5; DINOv3 DSI hook
+  - [-1, 1, RTDETRv4InputProj, [256]] # 10 Y5 lateral
+  - [-1, 1, nn.Upsample, [null, 2, nearest]] # 11
+  - [[-1, 7], 1, Concat, [1]] # 12 P5 up + projected P4
+  - [-1, 1, RTDETRv4RepNCSPELAN4, [256, 512, 128, 2, false, silu]] # 13 FPN P4
+  - [-1, 1, RTDETRv4InputProj, [256]] # 14 Y4 lateral
+  - [-1, 1, nn.Upsample, [null, 2, nearest]] # 15
+  - [[-1, 6], 1, Concat, [1]] # 16 P4 up + projected P3
+  - [-1, 1, RTDETRv4RepNCSPELAN4, [256, 512, 128, 2, false, silu]] # 17 FPN P3
+  - [-1, 1, RTDETRv4SCDown, [256, 3, 2, silu]] # 18
+  - [[-1, 14], 1, Concat, [1]] # 19 P3 down + Y4
+  - [-1, 1, RTDETRv4RepNCSPELAN4, [256, 512, 128, 2, false, silu]] # 20 PAN P4
+  - [-1, 1, RTDETRv4SCDown, [256, 3, 2, silu]] # 21
+  - [[-1, 10], 1, Concat, [1]] # 22 P4 down + Y5
+  - [-1, 1, RTDETRv4RepNCSPELAN4, [256, 512, 128, 2, false, silu]] # 23 PAN P5
+  - [[17, 20, 23], 1, RTDETRv4DetectDecoder, [nc, 300, 100, 4, 1024, 4.0]] # 24 P3/P4/P5

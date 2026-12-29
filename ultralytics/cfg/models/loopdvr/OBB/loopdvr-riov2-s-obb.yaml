@@ -1,0 +1,36 @@
+# Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license
+# LoopDVR backbone, visible AIFI/FPN/PAN, recurrent obb decoder.
+
+nc: 15
+scale: s
+riov2_dataset: dota_1_ss
+
+backbone:
+  - [-1, 1, ImageNetNormalize, []] # 0
+  # [embed_dim, heads, ffn_ratio, proj_dim, group_sizes, interaction_indexes, adapter_hidden_dim]
+  - [-1, 1, LoopDVRBackbone, [192, 3, 4.0, null, [2, 2, 2, 3, 2, 1], [10, 11], 192]] # 1
+  - [1, 1, Index, [192, 0]] # 2 P3/8
+  - [1, 1, Index, [192, 1]] # 3 P4/16
+  - [1, 1, Index, [192, 2]] # 4 P5/32
+
+head:
+  - [2, 1, RTDETRv4InputProj, [224]] # 5 P3 projection
+  - [3, 1, RTDETRv4InputProj, [224]] # 6 P4 projection
+  - [4, 1, RTDETRv4InputProj, [224]] # 7 P5 projection
+  - [-1, 1, AIFI, [1024, 8]] # 8 P5 attention
+  - [-1, 1, RiOv2Conv, [224, 1, 1, silu]] # 9 Y5
+  - [-1, 1, nn.Upsample, [null, 2, nearest]] # 10
+  - [[-1, 6], 1, Concat, [1]] # 11
+  - [-1, 1, RiOv2CSP, [224, 1, 0.5, silu]] # 12 FPN P4
+  - [-1, 1, RiOv2Conv, [224, 1, 1, silu]] # 13 Y4
+  - [-1, 1, nn.Upsample, [null, 2, nearest]] # 14
+  - [[-1, 5], 1, Concat, [1]] # 15
+  - [-1, 1, RiOv2CSP, [224, 1, 0.5, silu]] # 16 FPN P3
+  - [-1, 1, RiOv2Conv, [224, 3, 2, silu]] # 17
+  - [[-1, 13], 1, Concat, [1]] # 18
+  - [-1, 1, RiOv2CSP, [224, 1, 0.5, silu]] # 19 PAN P4
+  - [-1, 1, RiOv2Conv, [224, 3, 2, silu]] # 20
+  - [[-1, 9], 1, Concat, [1]] # 21
+  - [-1, 1, RiOv2CSP, [224, 1, 0.5, silu]] # 22 PAN P5
+  # Last two arguments are group_sizes and adapter_hidden_dim.
+  - [[16, 19, 22], 1, LoopRiOv2OBBDecoder, [nc, scale, 300, 100, 4, [4, 4, 4], 1024, 4.0, [2, 2], 224]] # 23 P3/P4/P5

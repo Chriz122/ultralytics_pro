@@ -1,7 +1,22 @@
 # Ultralytics 🚀 AGPL-3.0 License - https://ultralytics.com/license
 
 from .model import RTDETR
-from .predict import RTDETRPredictor
-from .val import RTDETRValidator
+from .predict import RTDETROBBPredictor, RTDETRPosePredictor, RTDETRPredictor, RTDETRSegmentationPredictor
+from .train import RTDETROBBTrainer, RTDETRPoseTrainer, RTDETRSegmentationTrainer, RTDETRTrainer
+from .val import RTDETROBBValidator, RTDETRPoseValidator, RTDETRSegmentationValidator, RTDETRValidator
 
-__all__ = "RTDETR", "RTDETRPredictor", "RTDETRValidator"
+__all__ = (
+    "RTDETR",
+    "RTDETROBBPredictor",
+    "RTDETROBBTrainer",
+    "RTDETROBBValidator",
+    "RTDETRPosePredictor",
+    "RTDETRPoseTrainer",
+    "RTDETRPoseValidator",
+    "RTDETRPredictor",
+    "RTDETRSegmentationPredictor",
+    "RTDETRSegmentationTrainer",
+    "RTDETRSegmentationValidator",
+    "RTDETRTrainer",
+    "RTDETRValidator",
+)

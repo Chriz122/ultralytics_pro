@@ -51,14 +51,12 @@ class ClassificationPredictor(BasePredictor):
     def setup_source(self, source):
         """Set up source and inference mode and classify transforms."""
         super().setup_source(source)
-        updated = (
-            self.model.model.transforms.transforms[0].size != max(self.imgsz)
-            if hasattr(self.model.model, "transforms") and hasattr(self.model.model.transforms.transforms[0], "size")
-            else False
-        )
-        self.transforms = (
-            classify_transforms(self.imgsz) if updated or not self.model.pt else self.model.model.transforms
-        )
+        # A fresh YAML model has no preprocessing pipeline saved by a trainer.
+        transforms = getattr(self.model.model, "transforms", None) if self.model.pt else None
+        steps = getattr(transforms, "transforms", ())
+        if transforms is None or (steps and getattr(steps[0], "size", max(self.imgsz)) != max(self.imgsz)):
+            transforms = classify_transforms(self.imgsz)
+        self.transforms = transforms
 
     def preprocess(self, img):
         """Convert input images to model-compatible tensor format with appropriate normalization."""

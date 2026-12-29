@@ -9,13 +9,15 @@ References:
     https://arxiv.org/pdf/2304.08069.pdf
 """
 
+from __future__ import annotations
+
 from ultralytics.engine.model import Model
-from ultralytics.nn.tasks import RTDETRDetectionModel
+from ultralytics.nn.tasks import RTDETRDetectionModel, RTDETROBBModel, RTDETRPoseModel, RTDETRSegmentationModel
 from ultralytics.utils.torch_utils import TORCH_1_11
 
-from .predict import RTDETRPredictor
-from .train import RTDETRTrainer
-from .val import RTDETRValidator
+from .predict import RTDETROBBPredictor, RTDETRPosePredictor, RTDETRPredictor, RTDETRSegmentationPredictor
+from .train import RTDETROBBTrainer, RTDETRPoseTrainer, RTDETRSegmentationTrainer, RTDETRTrainer
+from .val import RTDETROBBValidator, RTDETRPoseValidator, RTDETRSegmentationValidator, RTDETRValidator
 
 
 class RTDETR(Model):
@@ -37,14 +39,14 @@ class RTDETR(Model):
         >>> results = model("image.jpg")
     """
 
-    def __init__(self, model: str = "rtdetr-l.pt") -> None:
+    def __init__(self, model: str = "rtdetr-l.pt", task: str | None = None, verbose: bool = False) -> None:
         """Initialize the RT-DETR model with the given pre-trained model file.
 
         Args:
             model (str): Path to the pre-trained model. Supports .pt, .yaml, and .yml formats.
         """
         assert TORCH_1_11, "RTDETR requires torch>=1.11"
-        super().__init__(model=model, task="detect")
+        super().__init__(model=model, task=task, verbose=verbose)
 
     @property
     def task_map(self) -> dict:
@@ -59,5 +61,23 @@ class RTDETR(Model):
                 "validator": RTDETRValidator,
                 "trainer": RTDETRTrainer,
                 "model": RTDETRDetectionModel,
-            }
+            },
+            "segment": {
+                "predictor": RTDETRSegmentationPredictor,
+                "validator": RTDETRSegmentationValidator,
+                "trainer": RTDETRSegmentationTrainer,
+                "model": RTDETRSegmentationModel,
+            },
+            "obb": {
+                "predictor": RTDETROBBPredictor,
+                "validator": RTDETROBBValidator,
+                "trainer": RTDETROBBTrainer,
+                "model": RTDETROBBModel,
+            },
+            "pose": {
+                "predictor": RTDETRPosePredictor,
+                "validator": RTDETRPoseValidator,
+                "trainer": RTDETRPoseTrainer,
+                "model": RTDETRPoseModel,
+            },
         }

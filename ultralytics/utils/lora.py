@@ -643,31 +643,31 @@ def apply_lora(
         DetectionModel: The modified model instance with LoRA enabled 
                         (class swapped to LoRADetectionModel).
     """
+    # Skip optional dependencies when LoRA is disabled.
+    config = LoRAConfig.from_args(args, **kwargs)
+
+    # Check if LoRA should be enabled
+    if config.r <= 0 and config.auto_r_ratio <= 0:
+        LOGGER.info("[LoRA] Disabled (r=0).")
+        return model
+
     # 0. Check Dependencies
     if not PEFT_AVAILABLE:
         LOGGER.error("[LoRA] PEFT library not found. Please install via `pip install peft`.")
         return model
 
     # Check bitsandbytes for quantization
-    if kwargs.get('lora_quantization') in ['4bit', '8bit']:
+    if config.quantization in ('4bit', '8bit'):
         try:
             import bitsandbytes as bnb
-            LOGGER.info(f"[LoRA] bitsandbytes available for {kwargs.get('lora_quantization')} quantization.")
+            LOGGER.info(f"[LoRA] bitsandbytes available for {config.quantization} quantization.")
         except ImportError:
             LOGGER.error("[LoRA] bitsandbytes not found. Install via `pip install bitsandbytes`. Quantization disabled.")
-            kwargs['lora_quantization'] = 'none'
+            config.quantization = 'none'
 
     # 1. Prevent Re-application
     if getattr(model, "lora_enabled", False):
         LOGGER.warning("[LoRA] Model already has LoRA enabled. Skipping re-application.")
-        return model
-
-    # 2. Initialize Configuration
-    config = LoRAConfig.from_args(args, **kwargs)
-
-    # Check if LoRA should be enabled
-    if config.r <= 0 and config.auto_r_ratio <= 0:
-        LOGGER.info("[LoRA] Disabled (r=0).")
         return model
 
     # 2.5 Auto-Disable MoE/Attention if not present in the model architecture
