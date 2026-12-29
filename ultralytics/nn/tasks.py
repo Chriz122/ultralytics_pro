@@ -10,6 +10,13 @@ from pathlib import Path
 import torch
 import torch.nn as nn
 
+from ultralytics.nn.modules.conv import RFAConv
+from ultralytics.nn.modules.block import EffectiveSE
+from ultralytics.nn.modules.catalog import Detect_ASFF, MLA, MSFM, Multiin, PoseNeckMoE, RestorationStem, SelfCalibratedConv
+from ultralytics.nn.modules.GhostNetv2 import Ghostnetv2
+from ultralytics.nn.modules.GSPN import gspn_tiny
+from ultralytics.nn.modules.MLLA import C2fMLLABlock
+from ultralytics.nn.modules.MobileViTv1 import InvertedResidual as MV2Block, MobileViTBlock
 from ultralytics.nn.autobackend import check_class_names
 from ultralytics.nn.modules import (
     C3k2UltraPro,
@@ -160,7 +167,6 @@ from ultralytics.nn.modules import (
     SEAttention,
     SKAttention,
     ECAAttention,
-    EffectiveSE,
     CAConv,
     BasicConv,
     ZPool,
@@ -215,7 +221,6 @@ from ultralytics.nn.modules import (
     ConvNextBlock,
     LayerNorm_s,
     DropPath,
-    SCConv,
     Yolov7_Tiny_E_ELAN,
     Yolov7_Tiny_SPP,
     Yolov7_Tiny_E_ELANMO,
@@ -233,7 +238,6 @@ from ultralytics.nn.modules import (
     DySample,
     CARAFE,
     CoordConv,
-    RFAConv,
     RFCBAMConv,
     RFCAConv,
     RepViTBlock,
@@ -1142,10 +1146,9 @@ class BaseModel(torch.nn.Module):
                 self._profile_one_layer(m, x, dt)
             
             # 1. 處理自定義主幹網絡 (如 MambaVision)
-            if hasattr(m, 'backbone'):
-                x = m(x)
-                if len(x) != 5:  # 0 - 5
-                    x.insert(0, None)
+            if getattr(m, 'backbone', False) is True:
+                features = list(m(x))
+                x = [None] * (5 - len(features)) + features
                 for index, i in enumerate(x):
                     if index in self.save:
                         y.append(i)
@@ -1435,6 +1438,7 @@ class DetectionModel(BaseModel):
             self.yaml["backbone"][0][2] = "nn.Identity"
 
         # Define model
+        ch = self.yaml.get("ch", ch)
         self.yaml["channels"] = ch  # save channels
         if nc and nc != self.yaml["nc"]:
             LOGGER.info(f"Overriding model.yaml nc={self.yaml['nc']} with nc={nc}")
@@ -1446,7 +1450,7 @@ class DetectionModel(BaseModel):
         # Build strides
         m = self.model[-1]  # Detect()
         if isinstance(m, (Detect, MAFDetect, IDetect)):  # includes all Detect subclasses like Segment, Pose, OBB, YOLOEDetect, YOLOESegment
-            s = 256  # 2x min stride
+            s = self.yaml.get("fixed_size", 256)  # positional embeddings may require a specific size
             m.inplace = self.inplace
 
             def _forward(x):
@@ -2594,13 +2598,18 @@ def parse_model(d, ch, verbose=True):
     reg_max = d.get("reg_max", 16)
     depth, width, kpt_shape = (d.get(x, 1.0) for x in ("depth_multiple", "width_multiple", "kpt_shape"))
     scale = d.get("scale")
+    threshold = 0
     if scales:
         if not scale:
             scale = next(iter(scales.keys()))
             LOGGER.warning(f"no model scale passed. Assuming scale='{scale}'.")
-        depth, width, max_channels, threshold = scales[scale]
-        # depth, width, max_channels = scales[scale]
+        # Hyper-YOLO adds a fourth value to the standard Ultralytics scale tuple.
+        if len(scales[scale]) == 4:
+            depth, width, max_channels, threshold = scales[scale]
+        else:
+            depth, width, max_channels = scales[scale]
 
+    Conv.default_act = nn.SiLU()  # isolate successive builds with different activations
     if act:
         Conv.default_act = eval(act)  # redefine default activation, i.e. Conv.default_act = torch.nn.SiLU()
         if verbose:
@@ -2636,6 +2645,13 @@ def parse_model(d, ch, verbose=True):
             ABlockMoE,
             
             Classify,
+            MV2Block,
+            RepConv,
+            ConvMS,
+            OREPA,
+            C2fMLLABlock,
+            MSFM,
+            C2f_SCConv,
             Conv,
             Conv_BCN,
             FDConv_cfg,
@@ -2707,8 +2723,6 @@ def parse_model(d, ch, verbose=True):
             ResXCSPC,
             ES_Bottleneck,
             MobileOneBlock,
-            HorBlock,
-            EffectiveSE,
             CAConv,
             C2f_TripletAt,
             C3_TripletAt,
@@ -2958,7 +2972,6 @@ def parse_model(d, ch, verbose=True):
             ResXCSPA, 
             ResXCSPB, 
             ResXCSPC, 
-            HorBlock,
             SPPCSP,
             SPPCSPC, 
             CSPStage, 
@@ -3053,8 +3066,10 @@ def parse_model(d, ch, verbose=True):
             CST, 
             C3k2_DSConv, 
             DSC3k2,
-            PST,
-            XSSBlock,
+            C2fMLLABlock,
+            MSFM,
+            C2f_SCConv,
+            RepBlock,
             VajraV1MerudandaX,
             VajraV1AttentionBhag6, 
             VajraV1MerudandaBhag15,
@@ -3085,6 +3100,8 @@ def parse_model(d, ch, verbose=True):
                 args[1] = make_divisible(min(args[1], max_channels // 2) * width, 8)
                 args[2] = int(max(round(min(args[2], max_channels // 2 // 32)) * width, 1) if args[2] > 1 else args[2])
 
+            if m is nn.ConvTranspose2d and len(args) > 5 and args[5] == args[0]:
+                args[5] = c2  # scale depthwise groups along with output channels
             args = [c1, c2, *args[1:]]
             if m in repeat_modules:
                 args.insert(2, n)  # number of repeats
@@ -3104,13 +3121,26 @@ def parse_model(d, ch, verbose=True):
                 legacy = False
         elif m in {SegNext_Attention, DAttention, DAttentionBaseline, TripletAttention, deformable_LKA_Attention, 
                    ContextGuidedBlock_Down, MultiDilatelocalAttention, BiLevelRoutingAttention,
-                   SEAM, MultiSEAM, FFA, HAT, OREPA, IAT, SELayerV1, SELayerV2, LSKA, RIDNET,
+                   SEAM, MultiSEAM, FFA, HAT, DySample, IAT, SELayerV1, SELayerV2, LSKA, RIDNET,
                    ADNet, FocalModulation, EMA, LAE, LocalWindowAttention, DiTBlock}:
             c2 = ch[f]
             args = [c2, *args]
         elif m in {Bi_FPN}:
             length = len([ch[x] for x in f])
             args = [length]
+        elif m is PST:
+            c2 = make_divisible(min(args[0], max_channels) * width, 8)
+            args = [ch[f[0]], ch[f[1]], c2, n, *args[1:]]
+            n = 1
+        elif m in {HorBlock, EffectiveSE, MLA, RestorationStem}:
+            c2 = ch[f]  # both preserve channels
+            args = [c2]
+        elif m is Multiin:
+            c2 = 3
+        elif m is MobileViTBlock:
+            c2 = ch[f]
+            dim, blocks, kernel, patch, ffn, dropout = args
+            args = [c2, dim, ffn, blocks, dim // 4, dropout, dropout, dropout, patch, patch, kernel]
         elif m is AIFI:
             args = [ch[f], *args]
         elif m in frozenset({HGStem, HGBlock, Light_HGBlock}):
@@ -3160,6 +3190,7 @@ def parse_model(d, ch, verbose=True):
         elif m is IFM:
             c1 = ch[f]
             c2 = sum(args[0])
+            args = [c1, *args]
         elif m is InjectionMultiSum_Auto_pool:
             c1 = ch[f[0]]
             c2 = args[0]
@@ -3191,7 +3222,7 @@ def parse_model(d, ch, verbose=True):
             args = [c1, c2]
         elif m is attention_model:
             args = [ch[f[-1]]]
-        elif m is SCConv:
+        elif m is SelfCalibratedConv:
             c1 = ch[f]
             c2 = args[0]
             args = [c1, *args]
@@ -3200,10 +3231,8 @@ def parse_model(d, ch, verbose=True):
             args = [c2, *args]
         elif m in (CrissCrossAttention, ShuffleAttention, SEAttention,
                    SKAttention, ECAAttention, MHSA, CBAM):
-            c1, c2 = ch[f], args[0]
-            if c2 != nc:  # if not output
-                c2 = make_divisible(min(c2, max_channels) * width, 8)
-            args = [c1, *args[1:]]
+            c2 = ch[f]  # these attention layers preserve the input width
+            args = [c2, *args[1:]]
         elif m is ChannelAggregationFFN:
             args = [ch[f], c2]
         elif m in (CSPResNet_CBS, CSPResNet, ConvBNLayer, ResSPP):
@@ -3228,6 +3257,7 @@ def parse_model(d, ch, verbose=True):
                 MAFPose, 
                 IPose,
                 Pose26,
+                PoseNeckMoE,
                 OBB,
                 MAFOBB, 
                 IOBB,
@@ -3242,7 +3272,7 @@ def parse_model(d, ch, verbose=True):
                      Pose, MAFPose, IPose, Pose26, 
                      OBB, MAFOBB, IOBB, OBB26}:
                 m.legacy = legacy
-        elif m is v10Detect:
+        elif m in {v10Detect, Detect_ASFF}:
             args.append([ch[x] for x in f])
         elif m is ImagePoolingAttn:
             args.insert(1, [ch[x] for x in f])  # channels as second arg
@@ -3311,7 +3341,7 @@ def parse_model(d, ch, verbose=True):
                    MobileNetV1, MobileNetV2_n, MobileNetV2_s, MobileNetV2_m, MobileNetV3_large_n, MobileNetV3_large_s, 
                    MobileNetV3_large_m, MobileNetV3_small_n, MobileNetV3_small_s, MobileNetV3_small_m, mobile_vit_xx_small, mobile_vit_x_small, mobile_vit_small,
                    MobileNetV4ConvLarge, MobileNetV4ConvSmall, MobileNetV4ConvMedium, MobileNetV4HybridMedium, MobileNetV4HybridLarge,
-                   mobile_vit2_xx_small, efficient, efficientnet_v2, Ghostnetv1, GhostNetV2, convnext_tiny, convnext_small, convnext_base, convnext_large, convnext_xlarge, 
+                   mobile_vit2_xx_small, efficient, efficientnet_v2, Ghostnetv1, Ghostnetv2, gspn_tiny, convnext_tiny, convnext_small, convnext_base, convnext_large, convnext_xlarge,
                    convnextv2_atto, convnextv2_femto, convnext_pico, convnextv2_nano, convnextv2_tiny, convnextv2_base, convnextv2_large, convnextv2_huge, 
                    EfficientViT_M0, EfficientViT_M1, EfficientViT_M2, EfficientViT_M3, EfficientViT_M4, EfficientViT_M5, efficientvit_backbone_b0, 
                    efficientvit_backbone_b1, efficientvit_backbone_b2, efficientvit_backbone_b3, repvit_m0_6, repvit_m0_9, repvit_m1_0, 
@@ -3360,8 +3390,11 @@ def parse_model(d, ch, verbose=True):
                    tiny_vit_5m, tiny_vit_11m, tiny_vit_21m, transnext_micro, transnext_tiny, transnext_small, transnext_base, 
                    partialnet_s, partialnet_m, partialnet_l, waveformer_tiny, 
                    waveformer_small, waveformer_base}:
-            m = m(*args)
-            c2 = m.width_list 
+            if m is gc_vit_xxtiny:
+                m = m(*args, out_indices=(0, 1, 2, 3))
+            else:
+                m = m(*args)
+            c2 = m.width_list
             backbone = True
         else:
             c2 = ch[f]
@@ -3415,7 +3448,7 @@ def yaml_model_load(path):
         path = path.with_name(new_stem + path.suffix)
 
     unified_path = re.sub(r"(\d+)([ntsmblx])(.+)?$", r"\1\3", str(path))  # i.e. yolov8x.yaml -> yolov8.yaml
-    yaml_file = check_yaml(unified_path, hard=False) or check_yaml(path)
+    yaml_file = path if path.is_file() else check_yaml(unified_path, hard=False) or check_yaml(path)
     d = YAML.load(yaml_file)  # model dict
     d["scale"] = guess_model_scale(path)
     d["yaml_file"] = str(path)
@@ -3452,7 +3485,7 @@ def guess_model_task(model):
         m = cfg["head"][-1][-2].lower()  # output module name
         if m in {"classify", "classifier", "cls", "fc"}:
             return "classify"
-        if "detect" in m:
+        if "detect" in m or m == "rtdetrdecoder":
             return "detect"
         if "segment" in m:
             return "segment"

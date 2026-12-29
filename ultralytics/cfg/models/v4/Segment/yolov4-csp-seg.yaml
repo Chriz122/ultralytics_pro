@@ -52,5 +52,5 @@ head:
    [-1, 2, BottleneckCSP2, [512]], # 29
    [-1, 1, Conv, [1024, 3, 1]],
 
-   [[22, 26, 30], 1, Detect, [nc]],   # Detect(P3, P4, P5)
+   [[22, 26, 30], 1, Segment, [nc, 32, 256]],   # Detect(P3, P4, P5)
   ]

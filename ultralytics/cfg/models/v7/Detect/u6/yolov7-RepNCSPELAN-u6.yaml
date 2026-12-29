@@ -83,5 +83,5 @@ head:
    [38, 1, Conv, [512, 3, 1]],
    [44, 1, Conv, [1024, 3, 1]],
 
-   [[45, 46, 47], 1, IIDetect, [nc]],   # IDetect(P3, P4, P5)
+   [[45, 46, 47], 1, IDetect, [nc]],   # IDetect(P3, P4, P5)
   ]

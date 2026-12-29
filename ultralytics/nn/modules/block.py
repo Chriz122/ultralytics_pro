@@ -5003,8 +5003,9 @@ class ResCSPC(BottleneckCSPC):
 class ResXCSPA(ResCSPA):
     # CSP https://github.com/WongKinYiu/CrossStagePartialNetworks
     def __init__(self, c1, c2, n=1, shortcut=True, g=32, e=0.5):  # ch_in, ch_out, number, shortcut, groups, expansion
-        super().__init__(c1, c2, n, shortcut, g, e)
+        super().__init__(c1, c2, n, shortcut, 1, e)
         c_ = int(c2 * e)  # hidden channels
+        g = math.gcd(g, c_)
         self.m = nn.Sequential(*(Res(c_, c_, shortcut, g, e=1.0) for _ in range(n)))
 
 
@@ -5019,8 +5020,9 @@ class ResXCSPB(ResCSPB):
 class ResXCSPC(ResCSPC):
     # CSP https://github.com/WongKinYiu/CrossStagePartialNetworks
     def __init__(self, c1, c2, n=1, shortcut=True, g=32, e=0.5):  # ch_in, ch_out, number, shortcut, groups, expansion
-        super().__init__(c1, c2, n, shortcut, g, e)
+        super().__init__(c1, c2, n, shortcut, 1, e)
         c_ = int(c2 * e)  # hidden channels
+        g = math.gcd(g, c_)
         self.m = nn.Sequential(*(Res(c_, c_, shortcut, g, e=1.0) for _ in range(n)))
         
         
@@ -6390,7 +6392,7 @@ class C3_DLKA(nn.Module):
         self.cv1 = Conv(c1, c_, 1, 1)
         self.cv2 = Conv(c1, c_, 1, 1)
         self.cv3 = Conv(2 * c_, c2, 1)  # optional act=FReLU(c2)
-        self.m = nn.Sequential(*(Bottleneck_DLKA(self.c, self.c, shortcut, g, k=((3, 3), (3, 3)), e=1.0) for _ in range(n)))
+        self.m = nn.Sequential(*(Bottleneck_DLKA(c_, c_, shortcut, g, k=((3, 3), (3, 3)), e=1.0) for _ in range(n)))
 
     def forward(self, x):
         """Forward pass through the CSP bottleneck with 2 convolutions."""
@@ -6877,9 +6879,9 @@ class RepNCSP_AKConv(RepNCSP):
     def __init__(self, c1, c2, n=1, shortcut=True, g=1, e=0.5):  # ch_in, ch_out, number, shortcut, groups, expansion
         super().__init__(c1, c2, n, shortcut, g, e)
         c_ = int(c2 * e)  # hidden channels
-        self.cv1 = AKConv(c1, c_)
-        self.cv2 = AKConv(c1, c_)
-        self.cv3 = AKConv(2 * c_, c2)  # optional act=FReLU(c2)
+        self.cv1 = AKConv(c1, c_, 1)
+        self.cv2 = AKConv(c1, c_, 1)
+        self.cv3 = AKConv(2 * c_, c2, 1)  # optional act=FReLU(c2)
         self.m = nn.Sequential(*(RepNBottleneck(c_, c_, shortcut, g, e=1.0) for _ in range(n)))
  
  

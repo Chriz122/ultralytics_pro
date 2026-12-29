@@ -463,7 +463,11 @@ class VisionTransformer(nn.Module):
                 outs.append(out_tensor)
         
         if self.out_indices:
-            return outs 
+            # ViT tokens all have stride 16. Form a P3/P4/P5 feature pyramid for YOLO.
+            if len(outs) == 3 and self.patch_size == (16, 16):
+                outs[0] = F.interpolate(outs[0], scale_factor=2, mode="bilinear", align_corners=False)
+                outs[2] = F.avg_pool2d(outs[2], 2)
+            return outs
 
         current_x = self.norm(current_x) 
         if self.num_classes > 0:

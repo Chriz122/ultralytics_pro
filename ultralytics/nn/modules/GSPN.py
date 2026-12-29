@@ -90,28 +90,15 @@ class GateRecurrent2dnoindFunction(Function):
 gaterecurrent = GateRecurrent2dnoindFunction.apply
 
 def gaterecurrent2dnoind_pytorch(X, B, G1, G2, G3):
-	"""PyTorch implementation of GateRecurrent2dnoind"""
-	batch_size, channels, height, width = X.size()
-	H = torch.zeros_like(X)
-	
-	# This is a simplified conceptual implementation. A real implementation would be more complex.
-	# The logic here is illustrative.
-	for w in range(width):
-		for h in range(height):
-			x_t = X[..., h, w]
-			b_t = B[..., h, w]
-			
-			h_sum = 0
-			if w > 0:
-				if h > 0:
-					h_sum += G1[..., h, w] * H[..., h-1, w-1]
-				h_sum += G2[..., h, w] * H[..., h, w-1]
-				if h < height-1:
-					h_sum += G3[..., h, w] * H[..., h+1, w-1]
-			
-			H[..., h, w] = b_t * x_t + h_sum
-	
-	return H
+    """Scan columns with autograd-safe, vectorized updates over rows."""
+    columns = []
+    prev = torch.zeros_like(X[..., 0])
+    for w in range(X.shape[-1]):
+        neighbors = F.pad(prev, (1, 1))
+        prev = (B[..., w] * X[..., w] + G1[..., w] * neighbors[..., :-2]
+                + G2[..., w] * prev + G3[..., w] * neighbors[..., 2:])
+        columns.append(prev)
+    return torch.stack(columns, -1)
 
 
 class GateRecurrent2dnoind(nn.Module):

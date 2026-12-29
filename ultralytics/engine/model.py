@@ -248,6 +248,8 @@ class Model(torch.nn.Module):
         self.cfg = cfg
         self.task = task or guess_model_task(cfg_dict)
         self.model = (model or self._smart_load("model"))(cfg_dict, verbose=verbose and RANK == -1)  # build model
+        if "fixed_size" in cfg_dict:
+            self.overrides.update(imgsz=cfg_dict["fixed_size"], rect=False)
         self.overrides["model"] = self.cfg
         self.overrides["task"] = self.task
 
@@ -520,7 +522,7 @@ class Model(torch.nn.Module):
             x in ARGV for x in ("predict", "track", "mode=predict", "mode=track")
         )
 
-        custom = {"conf": 0.25, "batch": 1, "save": is_cli, "mode": "predict", "rect": True}  # method defaults
+        custom = {"conf": 0.25, "batch": 1, "save": is_cli, "mode": "predict", "rect": self.overrides.get("rect", True)}  # method defaults
         args = {**self.overrides, **custom, **kwargs}  # highest priority args on the right
         prompts = args.pop("prompts", None)  # for SAM-type models
 

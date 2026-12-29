@@ -51,7 +51,7 @@ class InvertedBottleneck(nn.Module):
         #input_channels, output_channels, repetition, stride, expension ratio
         super().__init__()
         #act = nn.ReLU6(inplace=True) if NL=="RE" else nn.Hardswish()
-        c_mid = e if e != None else c1
+        c_mid = e if pw and e is not None else c1
         self.residual = c1 == c2 and stride == 1
 
         features = [mn_conv(c1, c_mid, act=act)] if pw else [] #if c_mid != c1 else []
@@ -75,7 +75,7 @@ class MobileNetV3_BLOCK(nn.Module):
         #input_channels, output_channels, repetition, stride, expension ratio
         super().__init__()
         #act = nn.ReLU6(inplace=True) if NL=="RE" else nn.Hardswish()
-        c_mid = e if e != None else c1
+        c_mid = e if pw and e is not None else c1
         self.residual = c1 == c2 and stride == 1
 
         features = [mn_conv(c1, c_mid, act=act)] if pw else [] #if c_mid != c1 else []

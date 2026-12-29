@@ -101,7 +101,7 @@ GroupMixFormerMiny_SPECS = {
 GroupMixFormerTiny_SPECS = {
     "embedding_dims": [80, 160, 200, 240], # Divisible by 4
     "serial_depths": [4, 4, 12, 4],
-    "num_heads": [4, 4, 4, 4], # Example: ensure heads match window split logic
+    "num_heads": [4, 4, 5, 4],  # Stage 2 uses 150 attention channels.
     "mlp_ratios": [4, 4, 4, 4],
 }
 

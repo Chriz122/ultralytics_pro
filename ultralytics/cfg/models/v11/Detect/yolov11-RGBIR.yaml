@@ -15,7 +15,7 @@ scales: # model compound scaling constants, i.e. 'model=yolo11n.yaml' will call 
 # YOLO11n backbone
 backbone:
   # [from, repeats, module, args]
-  - [-1, 1, IN, []] # 0
+  - [-1, 1, nn.Identity, []] # 0
   - [-1, 1, Multiin, [1]] # 1
   - [-2, 1, Multiin, [2]] # 2
 

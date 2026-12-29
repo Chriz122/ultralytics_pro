@@ -59,11 +59,11 @@ head:
    [-1, 1, Conv, [256, 1, 1]],  # 37, 34
 
    [[7, 14, 21, 37], 1, SimFusion_4in, []], # 38
-   [-1, 1, v7FM, [[64, 32]]], # 39
+   [-1, 1, IFM, [[64, 32]]], # 39
   
    [37, 1, Conv, [256, 1, 1]], # 40
    [[14, 21, -1], 1, SimFusion_3in, [256]], # 41
-   [[-1, 39], 1, v7njectionMultiSum_Auto_pool, [256, [64, 32], 0]], # 42
+   [[-1, 39], 1, InjectionMultiSum_Auto_pool, [256, [64, 32], 0]], # 42
    
    [-1, 1, Conv, [64, 1, 1]],
    [-2, 1, Conv, [64, 1, 1]],
@@ -74,7 +74,7 @@ head:
   
    [21, 1, Conv, [128, 1, 1]], # 49
    [[7, 14, -1], 1, SimFusion_3in, [128]], # 50
-   [[-1, 39], 1, v7njectionMultiSum_Auto_pool, [128, [64, 32], 1]], # 51
+   [[-1, 39], 1, InjectionMultiSum_Auto_pool, [128, [64, 32], 1]], # 51
    
    [-1, 1, Conv, [32, 1, 1]],
    [-2, 1, Conv, [32, 1, 1]],
@@ -87,7 +87,7 @@ head:
    [-1, 1, TopBasicLayer, [352, [64, 128]]], # 59
    
    [[57, 49], 1, AdvPoolFusion, []], # 60
-   [[-1, 59], 1, v7njectionMultiSum_Auto_pool, [128, [64, 128], 0]], # 61
+   [[-1, 59], 1, InjectionMultiSum_Auto_pool, [128, [64, 128], 0]], # 61
    
    [-1, 1, Conv, [64, 1, 1]],
    [-2, 1, Conv, [64, 1, 1]],
@@ -97,7 +97,7 @@ head:
    [-1, 1, Conv, [128, 1, 1]],  # 67, 62 Yolov7_Tiny_E_ELAN
    
    [[-1, 40], 1, AdvPoolFusion, []], # 68
-   [[-1, 59], 1, v7njectionMultiSum_Auto_pool, [256, [64, 128], 1]], # 69
+   [[-1, 59], 1, InjectionMultiSum_Auto_pool, [256, [64, 128], 1]], # 69
    
    [-1, 1, Conv, [128, 1, 1]],
    [-2, 1, Conv, [128, 1, 1]],

@@ -7,6 +7,7 @@ depth_multiple: 1.0  # model depth multiple
 width_multiple: 1.0  # layer channel multiple
 
 # Vajrav1-n backbone
+kpt_shape: [17, 3]
 backbone:
   # [from, repeats, module, args]
   - [-1, 1, Conv, [16, 3, 2]] # 0-P1/2
@@ -38,4 +39,4 @@ head:
   - [[-1, 9], 1, Concat, [1]] # cat head P5
   - [-1, 2, VajraV1MerudandaBhag15, [1, True, 0.5, False, 7, True]] # 21 (P5/32-large)
 
-  - [[15, 18, 21], 1, Detect, [nc]] # Detect(P3, P4, P5)
+  - [[15, 18, 21], 1, Pose, [nc, kpt_shape]] # Detect(P3, P4, P5)

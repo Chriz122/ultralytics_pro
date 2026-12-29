@@ -36,23 +36,23 @@ head:
    [11, 1, Conv, [1024, 1, 1]], # 14
    [[6, 8, -1], 1, SimFusion_3in, [256]], # 15
    [[-1, 13], 1, InjectionMultiSum_Auto_pool, [256, [64, 32], 0]], # 16
-   [-1, 1, Yolov7_E_ELAN_NECK, [256, 128, 1, 1, None, 1, [-1, -2, -3, -4, -5, -6], False]], # 17
+   [-1, 1, Yolov7_E_ELAN, [256, 128, 1, 1, None, 1, [-1, -2, -3, -4, -5, -6], False]], # 17
 
    [8, 1, Conv, [128, 1, 1]], # 18
    [[4, 6, -1], 1, SimFusion_3in, [128]], # 19
    [[-1, 13], 1, InjectionMultiSum_Auto_pool, [128, [64, 32], 1]], # 20
-   [-1, 1, Yolov7_E_ELAN_NECK, [128, 64, 1, 1, None, 1, [-1, -2, -3, -4, -5, -6], False]], # 21
+   [-1, 1, Yolov7_E_ELAN, [128, 64, 1, 1, None, 1, [-1, -2, -3, -4, -5, -6], False]], # 21
 
    [[21, 17, 11], 1, PyramidPoolAgg, [352, 2]], # 22
    [-1, 1, TopBasicLayer, [352, [64, 128]]], # 23
 
    [[21, 18], 1, AdvPoolFusion, []], # 24
    [[-1, 23], 1, InjectionMultiSum_Auto_pool, [256, [64, 128], 0]], # 25
-   [-1, 1, Yolov7_E_ELAN_NECK, [256, 128, 1, 1, None, 1, [-1, -2, -3, -4, -5, -6], False]], # 26
+   [-1, 1, Yolov7_E_ELAN, [256, 128, 1, 1, None, 1, [-1, -2, -3, -4, -5, -6], False]], # 26
 
    [[-1, 14], 1, AdvPoolFusion, []], # 27
    [[-1, 23], 1, InjectionMultiSum_Auto_pool, [512, [64, 128], 1]], # 28
-   [-1, 1, Yolov7_E_ELAN_NECK, [512, 256, 1, 1, None, 1, [-1, -2, -3, -4, -5, -6], False]], # 29
+   [-1, 1, Yolov7_E_ELAN, [512, 256, 1, 1, None, 1, [-1, -2, -3, -4, -5, -6], False]], # 29
 
    [21, 1, RepConv_v7, [256, 3, 1]], # 30-P3
    [26, 1, RepConv_v7, [512, 3, 1]], # 31-P4

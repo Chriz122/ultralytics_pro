@@ -14,10 +14,10 @@ anchors: 3
 backbone:
   [
    # conv down
-   [-1, 1, SCConv, [64, 2]],  # 0-P1/2
+   [-1, 1, SelfCalibratedConv, [64, 2]],  # 0-P1/2
 
    # conv down
-   [-1, 1, SCConv, [128, 2]],  # 1-P2/4
+   [-1, 1, SelfCalibratedConv, [128, 2]],  # 1-P2/4
 
    # elan-1 block
    [-1, 1, RepNCSPELAN4, [256, 128, 64, 1]],  # 2

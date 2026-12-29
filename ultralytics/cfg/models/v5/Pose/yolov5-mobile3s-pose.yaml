@@ -1,5 +1,6 @@
 # parameters
 nc: 80  # number of classes
+kpt_shape: [17, 3]
 depth_multiple: 1.0  # dont change this otherwise InvertedResidual will be affected
 width_multiple: 1.0  # dont change this otherwise InvertedResidual will be affected
 

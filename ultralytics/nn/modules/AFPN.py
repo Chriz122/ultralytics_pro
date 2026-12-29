@@ -1,6 +1,7 @@
 # Ultralytics YOLO 🚀, AGPL-3.0 license
 """Model head modules."""
 
+from collections import OrderedDict
 import copy
 import math
 
@@ -10,7 +11,7 @@ import torch.nn.functional as F
 from torch.nn.init import constant_, xavier_uniform_
 
 
-from ultralytics.utils.tal import TORCH_1_10, dist2bbox, dist2rbox, make_anchors
+from ultralytics.utils.tal import dist2bbox, dist2rbox, make_anchors
 from ultralytics.utils.ops import make_divisible
 from .block import DFL, BNContrastiveHead, ContrastiveHead, Proto
 from .conv import Conv, DWConv, ImplicitA, ImplicitM

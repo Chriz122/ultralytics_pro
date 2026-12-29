@@ -26,7 +26,7 @@ backbone:
  
 # yolov7-tiny head
 head:
-  [[-1, 1, SPPCSPCSIM, [256]], # 9
+  [[-1, 1, Yolov7_Tiny_SPP, [256]], # 9
  
    [-1, 1, Conv, [128, 1, 1, None, 1]],
    [-1, 1, nn.Upsample, [None, 2, 'nearest']],
