@@ -245,6 +245,8 @@ class Model(torch.nn.Module):
             >>> model._new("yolo26n.yaml", task="detect", verbose=True)
         """
         cfg_dict = yaml_model_load(cfg)
+        if Path(cfg).parent != Path(cfg_dict["yaml_file"]).parent:
+            cfg = cfg_dict["yaml_file"]
         self.cfg = cfg
         self.task = task or guess_model_task(cfg_dict)
         self.model = (model or self._smart_load("model"))(cfg_dict, verbose=verbose and RANK == -1)  # build model

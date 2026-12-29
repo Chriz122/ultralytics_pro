@@ -3715,8 +3715,6 @@ def _catalog_yaml(path: Path) -> Path | None:
     if path.is_file():
         return path
     root = Path(__file__).resolve().parents[1] / "cfg" / "models"
-    if path.parent.name == "Classtify":
-        path = path.parent.parent / "Classify" / path.name
     if path.parent.parent.resolve() == root:
         for task in ("Detect", "Segment", "Pose", "OBB", "Classify", "Semantic"):
             for folder in (path.parent / task / "upstream", path.parent / task):
@@ -3741,6 +3739,9 @@ def yaml_model_load(path):
         (dict): Model dictionary.
     """
     path = Path(path)
+    # Normalize the former YOLO26 folder before resolving scales and recording the YAML path.
+    if path.parent.name == "Classtify" and not path.is_file():
+        path = path.parent.parent / "Classify" / path.name
     if path.stem in (f"yolov{d}{x}6" for x in "ntsmblx" for d in (5, 8)):
         new_stem = re.sub(r"(\d+)([ntsmblx])6(.+)?$", r"\1\2-p6\3", path.stem)
         LOGGER.warning(f"Ultralytics YOLO P6 models now use -p6 suffix. Renaming {path.stem} to {new_stem}.")
