@@ -3432,6 +3432,27 @@ def parse_model(d, ch, verbose=True):
     return torch.nn.Sequential(*layers), sorted(save)
 
 
+def _catalog_yaml(path: Path) -> Path | None:
+    """Resolve explicit paths and pre-task-folder paths without crossing model families."""
+    if path.is_file():
+        return path
+    root = Path(__file__).resolve().parents[1] / "cfg" / "models"
+    if path.parent.name == "Classtify":
+        path = path.parent.parent / "Classify" / path.name
+    if path.parent.parent.resolve() == root:
+        for task in ("Detect", "Segment", "Pose", "OBB", "Classify", "Semantic"):
+            for folder in (path.parent / task / "upstream", path.parent / task):
+                candidate = folder / path.name
+                if candidate.is_file():
+                    return candidate
+    elif path.parent == Path("."):
+        # A bare name shared by Pro and its upstream variant selects the latter.
+        matches = list(root.glob(f"*/**/upstream/{path.name}"))
+        if len(matches) == 1:
+            return matches[0]
+    return path if path.is_file() else None
+
+
 def yaml_model_load(path):
     """Load a YOLOv8 model from a YAML file.
 
@@ -3448,7 +3469,9 @@ def yaml_model_load(path):
         path = path.with_name(new_stem + path.suffix)
 
     unified_path = re.sub(r"(\d+)([ntsmblx])(.+)?$", r"\1\3", str(path))  # i.e. yolov8x.yaml -> yolov8.yaml
-    yaml_file = path if path.is_file() else check_yaml(unified_path, hard=False) or check_yaml(path)
+    yaml_file = _catalog_yaml(path) or _catalog_yaml(Path(unified_path))
+    if yaml_file is None:
+        yaml_file = check_yaml(unified_path, hard=False) or check_yaml(path)
     d = YAML.load(yaml_file)  # model dict
     d["scale"] = guess_model_scale(path)
     d["yaml_file"] = str(path)
