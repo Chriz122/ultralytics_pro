@@ -5,28 +5,20 @@
 ## User Guide
 
 Supported versions and installation
-- We recommend Windows and Python 3.11.
-- We tested the models on CPU with PyTorch 2.14 and TorchVision 0.29.
-- From the project directory, create a virtual environment and install ultralytics_pro.
+- We recommend `ultralytics==8.4.6`.
+- Install the additional dependencies with the following command.
   ```powershell
-  py -3.11 -m venv .venv
-  .\.venv\Scripts\python.exe -m pip install -e .
-  ```
-- If you already work from the source directory and only need the dependencies, run the following command.
-  ```powershell
-  .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+  pip install -r requirements.txt
   ```
 
-This project collects model configurations and custom modules for multiple YOLO versions. Swap the backbone, neck or head to train different architectures and compare them on your own dataset.
+This project provides an expanded, organized collection of Ultralytics model configurations and examples. You can use them for local development or replace the model configurations in the installed `ultralytics` package under `site-packages` (for example, `C:\Users\USER\AppData\Local\Programs\Python\Python310\Lib\site-packages\ultralytics`).
 
 > [!IMPORTANT]
-> Important notes
-> - Both this project and the official package use the `ultralytics` import name. Install them in separate virtual environments. For GPU training, install PyTorch and TorchVision builds compatible with your CUDA version first.
-> - A YAML file defines the model architecture. Load trained weights to make predictions. Use the examples in the tables to choose candidates, then compare accuracy and speed on the same dataset, at the same image size and on the same hardware.
+> Before replacing the installed package, back up the original folder and check that your Python version and dependencies are compatible.
 
 > [!TIP]
 > ## Using YOLO_tools
-> The [YOLO_tools](https://github.com/Chriz122/YOLO_tools) toolbox supports training, annotation processing and evaluation.
+> You can use the [YOLO_tools](https://github.com/Chriz122/YOLO_tools) toolbox to train models, process annotations, and evaluate results.
 
 ## Model Guide
 

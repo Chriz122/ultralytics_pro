@@ -5,28 +5,21 @@
 ## 使用說明
 
 支援版本
-- 建議使用 Windows、Python 3.11
-- 本次測試環境為 PyTorch 2.14、TorchVision 0.29 (CPU)
-- 在專案目錄下建立虛擬環境並安裝 ultralytics_pro
+- 建議: `ultralytics==8.4.6`
+- 安裝補充相依套件：
   ```powershell
-  py -3.11 -m venv .venv
-  .\.venv\Scripts\python.exe -m pip install -e .
-  ```
-- 如已在原始碼目錄開發，僅需補充相依套件，可使用
-  ```powershell
-  .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+  pip install -r requirements.txt
   ```
 
-此專案整理了 YOLO 各版本的模型設定檔及改進模組，方便依照自己的資料集更換 Backbone、Neck 或 Head 進行訓練及比較。
+此專案提供經過整理與擴充的 ultralytics 模型設定與範例，方便用於本機開發或替換 site-packages 中的 ultralytics 套件設定("C:\Users\USER\AppData\Local\Programs\Python\Python310\Lib\site-packages\ultralytics")。
 
 > [!IMPORTANT]
-> 重要提醒
-> - 本專案與官方套件都使用 `ultralytics` 名稱匯入，請分開虛擬環境安裝。使用 GPU 訓練時，請先安裝與 CUDA 相容的 PyTorch 及 TorchVision。
-> - YAML 為模型架構設定檔，實際辨識請載入訓練完成的權重。表中的應用場景供選型參考，請使用相同資料集、影像大小及硬體比較精度與速度。
+> 重要提醒：
+> - 在替換系統套件前請務必先備份原始資料夾，並確認 Python 版本與相依套件相容。
 
 > [!TIP]
 > ## 可搭配 YOLO_tools 的使用說明
-> 可以搭配 [YOLO_tools](https://github.com/Chriz122/YOLO_tools) 的 toolbox 進行訓練、標註處理、評估等工作。
+> 可以搭配 [YOLO_tools](https://github.com/Chriz122/YOLO_tools) 的 toolbox 訓練、標註處理、評估等工作。
 
 ## 模型介紹
 
