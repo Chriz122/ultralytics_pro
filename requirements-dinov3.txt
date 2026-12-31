@@ -1,0 +1,7 @@
+# Optional DINOv3 backbone and H2ViT teacher. Also available via pip install -e ".[dinov3]".
+lightly-train==0.17.0
+lightly>=1.5.20,<2
+pydantic>=2,<3
+pyarrow==18.1.0
+transformers>=4.53,<5
+albumentations>=2.0.8,<3

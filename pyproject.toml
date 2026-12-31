@@ -9,7 +9,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE", "THIRD_PARTY_LICENSES.md"]
-dynamic = ["version", "dependencies"]
+dynamic = ["version", "dependencies", "optional-dependencies"]
 
 [project.scripts]
 yolo = "ultralytics.cfg:entrypoint"
@@ -18,6 +18,9 @@ ultralytics = "ultralytics.cfg:entrypoint"
 [tool.setuptools.dynamic]
 version = {attr = "ultralytics.__version__"}
 dependencies = {file = ["requirements.txt"]}
+
+[tool.setuptools.dynamic.optional-dependencies]
+dinov3 = {file = ["requirements-dinov3.txt"]}
 
 [tool.setuptools.packages.find]
 include = ["ultralytics", "ultralytics.*"]
