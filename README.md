@@ -8,7 +8,12 @@
 - 建議: `ultralytics==8.4.6`
 - 安裝補充相依套件：
   ```powershell
-  pip install -r requirements.txt
+  python -m pip install -r requirements.txt
+  python -m pip install -e . --no-deps
+  ```
+- 使用 DINOv3 骨幹或以 DINOv3 預訓練 H2ViT 時，請加裝下列套件。首次使用會下載教師或骨幹權重。
+  ```powershell
+  python -m pip install -e ".[dinov3]"
   ```
 
 此專案提供經過整理與擴充的 ultralytics 模型設定與範例，方便用於本機開發或替換 site-packages 中的 ultralytics 套件設定("C:\Users\USER\AppData\Local\Programs\Python\Python310\Lib\site-packages\ultralytics")。
@@ -467,6 +472,7 @@
 | 模型名稱 | 改進模組／架構變化（簡述） | 相較原版 YOLO 改進點 | 專長與應用場景 |
 | ------------------------------------------------ | ---------------------------------------------------------------------: | ----------------------------------------- | -------------------------------------- |
 | `yolov12.yaml` | 標準 YOLOv12 | 標準 YOLOv12 | 通用物件偵測 |
+| `yolo12-cls.yaml` / `yolo12-cls-upstream.yaml` | YOLO12 分類頭 | 保留原有 80 類設定，另提供上游 1,000 類設定 | 商品分類、影像歸類 |
 | `yolov12-ASF.yaml` | ASF（自適應融合/注意力） | 改善多尺度融合與背景抑制 | 複雜背景 / 小目標 |
 | `yolov12-CCFM.yaml` | CCFM（跨通道特徵融合模組） | 改善多通道跨層融合，提升表徵品質 | 複雜背景 / 多物體場景 |
 | `yolov12-hyper.yaml` | hyper（超參數或特殊結構整合） | 模型架構/訓練策略調整以提升穩定性 | 特定資料集優化 |
@@ -505,6 +511,28 @@
 | `rtdetrv4-s.yaml` / `rtdetrv4-m.yaml` / `rtdetrv4-l.yaml` / `rtdetrv4-x.yaml` | RT-DETRv4 | 提供不同模型大小，比較查詢數及推論時間 | 密集目標、遮擋物件 |
 | `rtdetrv4-s-ecdet.yaml` / `rtdetrv4-s-seg.yaml` / `rtdetrv4-s-pose.yaml` | EdgeCrafter / 分割 / 姿態估計 | 可依照任務及部署設備選擇對應架構 | 物件定位、實例輪廓及人體關鍵點 |
 
+### DINO、MaskDINO 系列
+| 模型名稱 | 改進模組／架構變化（簡述） | 相較原版 YOLO 改進點 | 專長與應用場景 |
+|---|---:|---|---|
+| `dino-hgnetv2-s.yaml` / `maskdino-hgnetv2-s-seg.yaml` | HGNetv2 | DINO 預測物件框，MaskDINO 另輸出每個物件的遮罩 | 產線零件偵測、物件輪廓分割 |
+| `dino-h2detr-s.yaml` / `maskdino-h2detr-s-seg.yaml` | H2ViT-S | 融合骨幹不同階段的特徵 | 不同尺寸的車輛、行人 |
+| `dino-loopdvr-s.yaml` / `maskdino-loopdvr-s-seg.yaml` | LoopDVR | 反覆更新影像特徵後再選取物件查詢 | 遮擋、密集物件 |
+| `dino-gtr-s.yaml` / `maskdino-gtr-s-seg.yaml` | GTR | 將不同層的特徵投影至多種解析度 | 同一畫面中的大小物件 |
+| `dino-dinov3-vits16.yaml` / `maskdino-dinov3-vits16-seg.yaml` | DINOv3 ViT-S/16 | 凍結預訓練骨幹，訓練多尺度特徵轉接層及解碼器 | 少量標註資料的遷移學習 |
+| `dino-hgnetv2-s-aifi.yaml` / `maskdino-hgnetv2-s-aifi-seg.yaml` | HGNetv2 + AIFI | 在 P5 加入自注意力，調整查詢數量 | 比較編碼器與查詢設定 |
+
+### H2-DETR 系列
+| 模型名稱 | 改進模組／架構變化（簡述） | 相較原版 YOLO 改進點 | 專長與應用場景 |
+|---|---:|---|---|
+| `h2vit-yolo-s.yaml` / `h2vit-yolo-m.yaml` / `h2vit-yolo-l.yaml` / `h2vit-yolo-x.yaml` | YOLO Detect | 以 H2ViT 骨幹搭配 YOLO 偵測頭 | 一般物件偵測 |
+| `h2vit-rtdetrv4-s.yaml` / `h2vit-rtdetrv4-m.yaml` / `h2vit-rtdetrv4-l.yaml` / `h2vit-rtdetrv4-x.yaml` | RT-DETRv4 | 以物件查詢預測類別及位置 | 交通監控、貨架商品偵測 |
+| `h2vit-rtdetrv4-s-ecdet.yaml` / `h2vit-rtdetrv4-m-ecdet.yaml` / `h2vit-rtdetrv4-l-ecdet.yaml` / `h2vit-rtdetrv4-x-ecdet.yaml` | RT-DETRv4 + ECDet | 改用 ECDet 解碼器 | 比較邊緣裝置的推論速度 |
+| `h2vit-riov2-s-obb.yaml` / `h2vit-riov2-m-obb.yaml` / `h2vit-riov2-l-obb.yaml` / `h2vit-riov2-x-obb.yaml` | RiO-DETRv2 | 預測物件方向及旋轉框 | 空拍船舶、傾斜文字 |
+| `h2vit-rtdetrv4-s-pose.yaml` / `h2vit-rtdetrv4-m-pose.yaml` / `h2vit-rtdetrv4-l-pose.yaml` / `h2vit-rtdetrv4-x-pose.yaml` | RT-DETRv4 Pose | 預測人體 17 個關鍵點 | 人體姿態估計、運動分析 |
+| `h2vit-rtdetrv4-s-seg.yaml` / `h2vit-rtdetrv4-m-seg.yaml` / `h2vit-rtdetrv4-l-seg.yaml` / `h2vit-rtdetrv4-x-seg.yaml` | RT-DETRv4 Segment | 分別預測各物件的遮罩 | 重疊物件分割、輪廓量測 |
+
+可透過 `h2_pretrained` 載入對應尺寸的 H2ViT 骨幹權重。H2-DETR 的授權資訊請參考 [第三方授權](THIRD_PARTY_LICENSES.md#h2-detr)。
+
 ### LoopDVR 系列
 | 模型名稱 | 改進模組／架構變化（簡述） | 相較原版 YOLO 改進點 | 專長與應用場景 |
 |---|---:|---|---|
@@ -539,7 +567,9 @@ ultralytics_pro\ultralytics\cfg\models
 │          yoloe-11-seg.yaml
 ├─12
 │  ├─Classify
-│  │      yolo12-cls.yaml
+│  │  │  yolo12-cls.yaml
+│  │  └─upstream
+│  │          yolo12-cls-upstream.yaml
 │  ├─Detect
 │  │      yolo12.yaml
 │  ├─OBB
@@ -643,6 +673,23 @@ ultralytics_pro\ultralytics\cfg\models
 │          DAMOyolo-s-seg.yaml
 │          DAMOyolo-t-seg.yaml
 │          DAMOyolo-x-seg.yaml
+├─dino
+│  ├─Detect
+│  │  │  dino-dinov3-vits16.yaml
+│  │  │  dino-gtr-s.yaml
+│  │  │  dino-h2detr-s.yaml
+│  │  │  dino-hgnetv2-s.yaml
+│  │  │  dino-loopdvr-s.yaml
+│  │  └─examples
+│  │          dino-hgnetv2-s-aifi.yaml
+│  └─Segment
+│      │  maskdino-dinov3-vits16-seg.yaml
+│      │  maskdino-gtr-s-seg.yaml
+│      │  maskdino-h2detr-s-seg.yaml
+│      │  maskdino-hgnetv2-s-seg.yaml
+│      │  maskdino-loopdvr-s-seg.yaml
+│      └─examples
+│              maskdino-hgnetv2-s-aifi-seg.yaml
 ├─fbrt-yolo
 │  ├─Detect
 │  │      FBRT-yolo-C2f-FasterBlock-s.yaml
@@ -699,6 +746,35 @@ ultralytics_pro\ultralytics\cfg\models
 │          GOLDYOLO-s-seg.yaml
 │          GOLDYOLO-t-seg.yaml
 │          GOLDYOLO-x-seg.yaml
+├─h2detr
+│  ├─Detect
+│  │      h2vit-rtdetrv4-l-ecdet.yaml
+│  │      h2vit-rtdetrv4-l.yaml
+│  │      h2vit-rtdetrv4-m-ecdet.yaml
+│  │      h2vit-rtdetrv4-m.yaml
+│  │      h2vit-rtdetrv4-s-ecdet.yaml
+│  │      h2vit-rtdetrv4-s.yaml
+│  │      h2vit-rtdetrv4-x-ecdet.yaml
+│  │      h2vit-rtdetrv4-x.yaml
+│  │      h2vit-yolo-l.yaml
+│  │      h2vit-yolo-m.yaml
+│  │      h2vit-yolo-s.yaml
+│  │      h2vit-yolo-x.yaml
+│  ├─OBB
+│  │      h2vit-riov2-l-obb.yaml
+│  │      h2vit-riov2-m-obb.yaml
+│  │      h2vit-riov2-s-obb.yaml
+│  │      h2vit-riov2-x-obb.yaml
+│  ├─Pose
+│  │      h2vit-rtdetrv4-l-pose.yaml
+│  │      h2vit-rtdetrv4-m-pose.yaml
+│  │      h2vit-rtdetrv4-s-pose.yaml
+│  │      h2vit-rtdetrv4-x-pose.yaml
+│  └─Segment
+│          h2vit-rtdetrv4-l-seg.yaml
+│          h2vit-rtdetrv4-m-seg.yaml
+│          h2vit-rtdetrv4-s-seg.yaml
+│          h2vit-rtdetrv4-x-seg.yaml
 ├─HEIDet
 │  ├─Detect
 │  │      HEIDet-l.yaml

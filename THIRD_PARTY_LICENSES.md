@@ -308,6 +308,28 @@ Copyright (C) 2023 Ultralytics Inc.
 - **授權**: MIT
 - **說明**: 特徵遞迴及分割相關模組。
 
+### DINO
+- **來源論文**: https://arxiv.org/abs/2203.03605v4
+- **來源**: https://github.com/IDEA-Research/DINO
+- **授權**: Apache-2.0（上游實作）
+- **說明**: DETR 物件偵測，包含對比式去噪訓練、混合查詢選擇及邊界框迭代修正。
+
+### MaskDINO
+- **來源論文**: https://arxiv.org/abs/2206.02777v3
+- **來源**: https://github.com/IDEA-Research/MaskDINO
+- **授權**: Apache-2.0（上游實作）
+- **說明**: 本專案整合實例分割，DINO 與 MaskDINO 模組位於 [ultralytics/nn/dino](ultralytics/nn/dino/)。
+
+### H2-DETR
+- **權重來源**: https://github.com/capsule2077/H2-DETR
+- **授權**: 待確認。提供的 8.4.101.19.175 原始碼套件未附檔頭引用的 LICENSE-H2-DETR.md。
+- **說明**: [H2ViT 骨幹及獨立預訓練](ultralytics/nn/rtdetrv4/h2detr/)，保留原作者與 EdgeCrafter 的檔頭聲明。
+
+### LightlyTrain
+- **來源**: https://pypi.org/project/lightly-train/0.17.0/
+- **授權**: AGPL-3.0（套件標示）
+- **說明**: DINOv3 骨幹及 H2ViT 預訓練用的教師模型。模型權重另依原作者條款使用。
+
 ### DINOv3
 - **來源**: https://github.com/facebookresearch/dinov3
 - **授權**: DINOv3 LICENSE.md，另核對權重條款
@@ -611,6 +633,42 @@ Copyright (C) 2023 Ultralytics Inc.
 - **授權**: BSD
 - **測試版本**: 0.13.13
 - **說明**: 程式除錯
+
+---
+
+## DINOv3 選用相依套件
+
+[requirements-dinov3.txt](requirements-dinov3.txt) 供 DINOv3 骨幹及 H2ViT 預訓練使用。LightlyTrain 0.17.0 的授權列於上方模型說明。
+
+### lightly
+- **來源**: https://pypi.org/project/lightly/
+- **授權**: MIT
+- **測試版本**: 1.6.1
+- **說明**: H2ViT 預訓練使用的 LARS 優化器
+
+### pydantic
+- **來源**: https://pypi.org/project/pydantic/
+- **授權**: MIT
+- **測試版本**: 2.14.4
+- **說明**: LightlyTrain 設定驗證
+
+### pyarrow
+- **來源**: https://pypi.org/project/pyarrow/
+- **授權**: Apache-2.0
+- **測試版本**: 18.1.0
+- **說明**: LightlyTrain 資料讀取
+
+### transformers
+- **來源**: https://pypi.org/project/transformers/
+- **授權**: Apache-2.0
+- **測試版本**: 4.57.6
+- **說明**: LightlyTrain 模型介面
+
+### albumentations
+- **來源**: https://pypi.org/project/albumentations/
+- **授權**: MIT
+- **測試版本**: 2.0.8
+- **說明**: 影像及標註資料增強
 
 ---
 

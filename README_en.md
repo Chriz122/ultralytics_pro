@@ -8,7 +8,12 @@ Supported versions and installation
 - We recommend `ultralytics==8.4.6`.
 - Install the additional dependencies with the following command.
   ```powershell
-  pip install -r requirements.txt
+  python -m pip install -r requirements.txt
+  python -m pip install -e . --no-deps
+  ```
+- For a DINOv3 backbone or H2ViT pretraining with a DINOv3 teacher, install the following extra. The backbone or teacher weights download on first use.
+  ```powershell
+  python -m pip install -e ".[dinov3]"
   ```
 
 This project provides an expanded, organized collection of Ultralytics model configurations and examples. You can use them for local development or replace the model configurations in the installed `ultralytics` package under `site-packages` (for example, `C:\Users\USER\AppData\Local\Programs\Python\Python310\Lib\site-packages\ultralytics`).
@@ -466,6 +471,7 @@ This project provides an expanded, organized collection of Ultralytics model con
 | Model Name | Module or Architecture Change | Improvements over the Original YOLO | Typical Applications |
 | ------------------------------------------------ | ---------------------------------------------------------------------: | ----------------------------------------- | -------------------------------------- |
 | `yolov12.yaml` | Standard YOLOv12 | Standard YOLOv12 | General object detection |
+| `yolo12-cls.yaml` / `yolo12-cls-upstream.yaml` | YOLO12 classification head | Choose the original 80 classes or the upstream 1,000 classes | Product classification and image sorting |
 | `yolov12-ASF.yaml` | ASF (Adaptive Fusion/Attention) | Improves multi-scale fusion and background suppression | Small objects against cluttered backgrounds |
 | `yolov12-CCFM.yaml` | CCFM (Cross-Channel Feature Fusion Module) | Combines information across channels and layers to produce richer features | Multiple objects against cluttered backgrounds |
 | `yolov12-hyper.yaml` | hyper (Hyperparameter or Special Structure Integration) | Adjusts the architecture or training strategy to improve stability | Tuning for a particular dataset |
@@ -504,6 +510,28 @@ This project provides an expanded, organized collection of Ultralytics model con
 | `rtdetrv4-s.yaml` / `rtdetrv4-m.yaml` / `rtdetrv4-l.yaml` / `rtdetrv4-x.yaml` | RT-DETRv4 | Compare model sizes, query counts and inference time | Crowded and occluded objects |
 | `rtdetrv4-s-ecdet.yaml` / `rtdetrv4-s-seg.yaml` / `rtdetrv4-s-pose.yaml` | EdgeCrafter / segmentation / pose | Choose a variant by task and deployment hardware | Object locations, instance outlines and keypoints |
 
+### DINO and MaskDINO Series
+| Model Name | Module or Architecture Change | Improvements over the Original YOLO | Typical Applications |
+|---|---:|---|---|
+| `dino-hgnetv2-s.yaml` / `maskdino-hgnetv2-s-seg.yaml` | HGNetv2 | DINO predicts boxes. MaskDINO adds a mask for each object | Part detection and instance masks on production lines |
+| `dino-h2detr-s.yaml` / `maskdino-h2detr-s-seg.yaml` | H2ViT-S | Fuse features across backbone stages | Vehicles and pedestrians at different scales |
+| `dino-loopdvr-s.yaml` / `maskdino-loopdvr-s-seg.yaml` | LoopDVR | Refine image features iteratively before selecting object queries | Occluded and crowded objects |
+| `dino-gtr-s.yaml` / `maskdino-gtr-s-seg.yaml` | GTR | Project features from different layers to multiple resolutions | Small and large objects in the same image |
+| `dino-dinov3-vits16.yaml` / `maskdino-dinov3-vits16-seg.yaml` | DINOv3 ViT-S/16 | Freeze the pretrained backbone and train the multiscale adapter and decoder | Transfer learning with limited annotations |
+| `dino-hgnetv2-s-aifi.yaml` / `maskdino-hgnetv2-s-aifi-seg.yaml` | HGNetv2 + AIFI | Apply self-attention to P5 and adjust the query count | Encoder and query selection experiments |
+
+### H2-DETR Series
+| Model Name | Module or Architecture Change | Improvements over the Original YOLO | Typical Applications |
+|---|---:|---|---|
+| `h2vit-yolo-s.yaml` / `h2vit-yolo-m.yaml` / `h2vit-yolo-l.yaml` / `h2vit-yolo-x.yaml` | YOLO Detect | Pair H2ViT with a YOLO detection head | General object detection |
+| `h2vit-rtdetrv4-s.yaml` / `h2vit-rtdetrv4-m.yaml` / `h2vit-rtdetrv4-l.yaml` / `h2vit-rtdetrv4-x.yaml` | RT-DETRv4 | Predict classes and boxes with object queries | Traffic monitoring and retail shelves |
+| `h2vit-rtdetrv4-s-ecdet.yaml` / `h2vit-rtdetrv4-m-ecdet.yaml` / `h2vit-rtdetrv4-l-ecdet.yaml` / `h2vit-rtdetrv4-x-ecdet.yaml` | RT-DETRv4 + ECDet | Use the ECDet decoder | Inference benchmarks on edge devices |
+| `h2vit-riov2-s-obb.yaml` / `h2vit-riov2-m-obb.yaml` / `h2vit-riov2-l-obb.yaml` / `h2vit-riov2-x-obb.yaml` | RiO-DETRv2 | Predict object orientation and rotated boxes | Ships in aerial images and rotated text |
+| `h2vit-rtdetrv4-s-pose.yaml` / `h2vit-rtdetrv4-m-pose.yaml` / `h2vit-rtdetrv4-l-pose.yaml` / `h2vit-rtdetrv4-x-pose.yaml` | RT-DETRv4 Pose | Locate 17 body keypoints | Human pose estimation and sports analysis |
+| `h2vit-rtdetrv4-s-seg.yaml` / `h2vit-rtdetrv4-m-seg.yaml` / `h2vit-rtdetrv4-l-seg.yaml` / `h2vit-rtdetrv4-x-seg.yaml` | RT-DETRv4 Segment | Predict a separate mask for each object | Separating overlapping objects and measuring contours |
+
+Use `h2_pretrained` to load H2ViT backbone weights of the matching size. See [third-party licenses](THIRD_PARTY_LICENSES.md#h2-detr) for the H2-DETR license status.
+
 ### LoopDVR Series
 | Model Name | Module or Architecture Change | Improvements over the Original YOLO | Typical Applications |
 |---|---:|---|---|
@@ -538,7 +566,9 @@ ultralytics_pro\ultralytics\cfg\models
 │          yoloe-11-seg.yaml
 ├─12
 │  ├─Classify
-│  │      yolo12-cls.yaml
+│  │  │  yolo12-cls.yaml
+│  │  └─upstream
+│  │          yolo12-cls-upstream.yaml
 │  ├─Detect
 │  │      yolo12.yaml
 │  ├─OBB
@@ -642,6 +672,23 @@ ultralytics_pro\ultralytics\cfg\models
 │          DAMOyolo-s-seg.yaml
 │          DAMOyolo-t-seg.yaml
 │          DAMOyolo-x-seg.yaml
+├─dino
+│  ├─Detect
+│  │  │  dino-dinov3-vits16.yaml
+│  │  │  dino-gtr-s.yaml
+│  │  │  dino-h2detr-s.yaml
+│  │  │  dino-hgnetv2-s.yaml
+│  │  │  dino-loopdvr-s.yaml
+│  │  └─examples
+│  │          dino-hgnetv2-s-aifi.yaml
+│  └─Segment
+│      │  maskdino-dinov3-vits16-seg.yaml
+│      │  maskdino-gtr-s-seg.yaml
+│      │  maskdino-h2detr-s-seg.yaml
+│      │  maskdino-hgnetv2-s-seg.yaml
+│      │  maskdino-loopdvr-s-seg.yaml
+│      └─examples
+│              maskdino-hgnetv2-s-aifi-seg.yaml
 ├─fbrt-yolo
 │  ├─Detect
 │  │      FBRT-yolo-C2f-FasterBlock-s.yaml
@@ -698,6 +745,35 @@ ultralytics_pro\ultralytics\cfg\models
 │          GOLDYOLO-s-seg.yaml
 │          GOLDYOLO-t-seg.yaml
 │          GOLDYOLO-x-seg.yaml
+├─h2detr
+│  ├─Detect
+│  │      h2vit-rtdetrv4-l-ecdet.yaml
+│  │      h2vit-rtdetrv4-l.yaml
+│  │      h2vit-rtdetrv4-m-ecdet.yaml
+│  │      h2vit-rtdetrv4-m.yaml
+│  │      h2vit-rtdetrv4-s-ecdet.yaml
+│  │      h2vit-rtdetrv4-s.yaml
+│  │      h2vit-rtdetrv4-x-ecdet.yaml
+│  │      h2vit-rtdetrv4-x.yaml
+│  │      h2vit-yolo-l.yaml
+│  │      h2vit-yolo-m.yaml
+│  │      h2vit-yolo-s.yaml
+│  │      h2vit-yolo-x.yaml
+│  ├─OBB
+│  │      h2vit-riov2-l-obb.yaml
+│  │      h2vit-riov2-m-obb.yaml
+│  │      h2vit-riov2-s-obb.yaml
+│  │      h2vit-riov2-x-obb.yaml
+│  ├─Pose
+│  │      h2vit-rtdetrv4-l-pose.yaml
+│  │      h2vit-rtdetrv4-m-pose.yaml
+│  │      h2vit-rtdetrv4-s-pose.yaml
+│  │      h2vit-rtdetrv4-x-pose.yaml
+│  └─Segment
+│          h2vit-rtdetrv4-l-seg.yaml
+│          h2vit-rtdetrv4-m-seg.yaml
+│          h2vit-rtdetrv4-s-seg.yaml
+│          h2vit-rtdetrv4-x-seg.yaml
 ├─HEIDet
 │  ├─Detect
 │  │      HEIDet-l.yaml
