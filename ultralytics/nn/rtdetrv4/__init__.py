@@ -18,6 +18,7 @@ from .heads import (
     RTDETRv4SegmentDecoder,
     RTDETRv4TaskHead,
 )
+from .h2detr import H2ViTBackbone
 from .hgnetv2 import HGNetv2Stage, HGNetv2Stem, ImageNetNormalize
 from .hybrid_encoder import RiOv2Conv, RiOv2CSP, RTDETRv4InputProj, RTDETRv4RepNCSPELAN4, RTDETRv4SCDown
 
@@ -30,6 +31,7 @@ from .loopdvr import (
 )
 
 __all__ = (
+    "H2ViTBackbone",
     "LoopDVRBackbone",
     "LoopRiOv2OBBDecoder",
     "LoopRTDETRv4DetectDecoder",

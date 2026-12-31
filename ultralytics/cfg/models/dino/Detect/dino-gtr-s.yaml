@@ -1,0 +1,39 @@
+# Ultralytics AGPL-3.0
+# dino-gtr-s  |  Four-level deformable transformer
+nc: 80
+dino_dim: 256
+scale: s
+gtr_scale: s
+
+backbone:
+  - [-1, 1, ImageNetNormalize, []] # 0
+  - [-1, 1, GTRBackbone, [192, 3, 12, 4, [3, 7, 11], auto]] # 1
+  - [1, 1, Index, [192, 0]] # 2 stride 16
+  - [1, 1, Index, [192, 1]] # 3 stride 16
+  - [1, 1, Index, [192, 2]] # 4 stride 16
+  - [[2, 3, 4], 1, GTRProjector, [192, [2.0, 1.0, 0.5], 3, true, silu]] # 5
+  - [5, 1, Index, [192, 0]] # 6 P3
+  - [5, 1, Index, [192, 1]] # 7 P4
+  - [5, 1, Index, [192, 2]] # 8 P5
+
+head:
+  # P3-P6 projections [channels, kernel, stride]
+  - [6, 1, DINOInputProj, [dino_dim, 1, 1]] # 9 P3/8
+  - [7, 1, DINOInputProj, [dino_dim, 1, 1]] # 10 P4/16
+  - [8, 1, DINOInputProj, [dino_dim, 1, 1]] # 11 P5/32
+  - [8, 1, DINOInputProj, [dino_dim, 3, 2]] # 12 P6/64 from backbone P5
+
+  # Multi-scale encoder. Repeat the layer or stack rows with different settings.
+  - [[9, 10, 11, 12], 1, DINOEncoderInput, [20.0]] # 13 position temperature
+  - [-1, 6, DINOEncoderLayer, [8, 2048, 4, true]] # 14 [heads, FFN, points, checkpoint]
+  - [-1, 1, DINOEncoderOutput, []] # 15 tokens to feature maps
+
+  # Independent BCHW maps. Conv, AIFI or a custom neck can be inserted here.
+  - [15, 1, Index, [dino_dim, 0]] # 16 encoded P3
+  - [15, 1, Index, [dino_dim, 1]] # 17 encoded P4
+  - [15, 1, Index, [dino_dim, 2]] # 18 encoded P5
+  - [15, 1, Index, [dino_dim, 3]] # 19 encoded P6
+  - [[16, 17, 18, 19], 1, DINOQuerySelect, [nc, 900]] # 20 [nc, queries]
+
+  # Decoder repeats = refinement depth
+  - [[20], 6, DINOQueryDecoder, [nc, 100, 8, 2048, 4]] # 21 [nc, DN, heads, FFN, points]

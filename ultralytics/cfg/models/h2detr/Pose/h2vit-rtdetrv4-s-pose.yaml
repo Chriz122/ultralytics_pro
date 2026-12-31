@@ -1,0 +1,35 @@
+# H2-DETR h2vit_tiny backbone (see THIRD_PARTY_LICENSES.md).
+# Ultralytics RT-DETRv4 neck and task decoder. Use h2_pretrained to load pretrained H2ViT weights.
+
+nc: 1
+kpt_shape: [17, 3]
+scale: s
+
+backbone:
+  - [-1, 1, ImageNetNormalize, []] # 0
+  # [scale, native widths, depths, heads, output width, FFN ratio, expansion, drop_path_rate, conv_act]
+  - [-1, 1, H2ViTBackbone, [scale, [192, 192, 192], [4, 6, 2], [1, 3, 3], 192, 4, 1.0, 0.0, relu]] # 1
+  - [1, 1, Index, [192, 0]] # 2 P3/8
+  - [1, 1, Index, [192, 1]] # 3 P4/16
+  - [1, 1, Index, [192, 2]] # 4 P5/32
+
+head:
+  - [2, 1, RTDETRv4InputProj, [256]] # 5
+  - [3, 1, RTDETRv4InputProj, [256]] # 6
+  - [4, 1, RTDETRv4InputProj, [256]] # 7
+  - [-1, 1, AIFI, [1024, 8]] # 8
+  - [-1, 1, RTDETRv4InputProj, [256]] # 9
+  - [-1, 1, nn.Upsample, [null, 2, nearest]] # 10
+  - [[-1, 6], 1, Concat, [1]] # 11
+  - [-1, 1, RTDETRv4RepNCSPELAN4, [256, 512, 64, 1, false, silu]] # 12
+  - [-1, 1, RTDETRv4InputProj, [256]] # 13
+  - [-1, 1, nn.Upsample, [null, 2, nearest]] # 14
+  - [[-1, 5], 1, Concat, [1]] # 15
+  - [-1, 1, RTDETRv4RepNCSPELAN4, [256, 512, 64, 1, false, silu]] # 16
+  - [-1, 1, RTDETRv4SCDown, [256, 3, 2, silu]] # 17
+  - [[-1, 13], 1, Concat, [1]] # 18
+  - [-1, 1, RTDETRv4RepNCSPELAN4, [256, 512, 64, 1, false, silu]] # 19
+  - [-1, 1, RTDETRv4SCDown, [256, 3, 2, silu]] # 20
+  - [[-1, 9], 1, Concat, [1]] # 21
+  - [-1, 1, RTDETRv4RepNCSPELAN4, [256, 512, 64, 1, false, silu]] # 22
+  - [[16, 19, 22], 1, RTDETRv4PoseDecoder, [nc, 60, kpt_shape, 3, 1024, 4.0]] # 23

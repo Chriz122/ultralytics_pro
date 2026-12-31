@@ -344,7 +344,7 @@ class RTDETRSegmentationValidator(SegmentationValidator):
         )
 
     def postprocess(self, preds) -> list[dict[str, torch.Tensor]]:
-        """Decode GTR mask logits or D-FINE-seg probabilities for mask AP evaluation."""
+        """Decode GTR/MaskDINO mask logits or D-FINE-seg probabilities for mask AP evaluation."""
         if not isinstance(preds, (list, tuple)) or len(preds) < 2:
             raise TypeError("RT-DETRv4 segmentation expects (detections, mask_values[, raw_outputs]).")
         detections, mask_values = preds[:2]
@@ -358,35 +358,35 @@ class RTDETRSegmentationValidator(SegmentationValidator):
         bboxes = ops.xywh2xyxy(bboxes) * scale
         results = []
         native = self.process is ops.process_mask_native
-        gtr = self.mask_format == "gtr_logits"
+        use_logits = self.mask_format in {"gtr_logits", "maskdino_logits"}
         for bbox, score, label, values in zip(bboxes, scores, labels, mask_values):
             keep = instance_keep_indices(
                 bbox,
                 score,
                 label,
                 self.args.conf,
-                None if gtr else getattr(self.args, "iou", 0.7),
+                None if use_logits else getattr(self.args, "iou", 0.7),
                 self.args.max_det,
                 getattr(self.args, "classes", None),
             )
             bbox, score, label = bbox[keep], score[keep], label[keep]
             values = values[keep]
-            mask_size = tuple(dim // 4 for dim in input_size) if gtr else values.shape[-2:]
+            mask_size = tuple(dim // 4 for dim in input_size) if use_logits else values.shape[-2:]
             mask_size = input_size if native else mask_size
             resized = resize_mask_values(values, mask_size)
-            if gtr:
+            if use_logits:
                 masks = resized.gt(0.0)
             else:
                 mask_scale = bbox.new_tensor([mask_size[1] / input_size[1], mask_size[0] / input_size[0]] * 2)
                 masks = cleanup_instance_masks(resized.gt(0.5), bbox * mask_scale)
             result = {"bboxes": bbox, "conf": score, "cls": label, "masks": masks}
-            if gtr and (self.args.save_json or self.args.save_txt):
+            if use_logits and (self.args.save_json or self.args.save_txt):
                 result["mask_logits"] = values
             results.append(result)
         return results
 
     def scale_preds(self, predn, pbatch):
-        """Serialize GTR masks from logits directly at the original image resolution."""
+        """Serialize GTR/MaskDINO masks from logits directly at the original image resolution."""
         if "mask_logits" not in predn:
             return super().scale_preds(predn, pbatch)
         h, w = pbatch["ori_shape"]

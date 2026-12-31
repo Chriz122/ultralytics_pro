@@ -48,6 +48,21 @@ class RTDETR(Model):
         assert TORCH_1_11, "RTDETR requires torch>=1.11"
         super().__init__(model=model, task=task, verbose=verbose)
 
+    def train(self, trainer=None, **kwargs):
+        """Retain DINO training defaults when fine-tuning a renamed checkpoint."""
+        from .train import _dino_defaults, _uses_dino
+
+        if (
+            self.ckpt
+            and not kwargs.get("resume")
+            and not kwargs.get("cfg")
+            and _uses_dino(getattr(self.model, "yaml", {}))
+        ):
+            _dino_defaults(kwargs)
+            if self.task == "segment":
+                kwargs.setdefault("dfine_seg_pretrained", False)
+        return super().train(trainer=trainer, **kwargs)
+
     @property
     def task_map(self) -> dict:
         """Return a task map for RT-DETR, associating tasks with corresponding Ultralytics classes.
@@ -81,3 +96,25 @@ class RTDETR(Model):
                 "model": RTDETRPoseModel,
             },
         }
+
+
+class DINO(RTDETR):
+    """DINO detector using the shared DETR training, validation and prediction pipeline."""
+
+    def __init__(self, model="dino-hgnetv2-s.yaml", verbose=False):
+        super().__init__(
+            model=model, task=None if str(model).endswith((".yaml", ".yml")) else "detect", verbose=verbose
+        )
+        if self.task != "detect":
+            raise ValueError("Use DINO for detection and MaskDINO for instance segmentation.")
+
+
+class MaskDINO(RTDETR):
+    """MaskDINO instance segmentation with Ultralytics polygon labels and Results."""
+
+    def __init__(self, model="maskdino-hgnetv2-s-seg.yaml", verbose=False):
+        super().__init__(
+            model=model, task=None if str(model).endswith((".yaml", ".yml")) else "segment", verbose=verbose
+        )
+        if self.task != "segment":
+            raise ValueError("MaskDINO needs a segmentation model.")

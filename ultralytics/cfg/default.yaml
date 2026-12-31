@@ -43,6 +43,7 @@ compile: False # (bool | str) enable torch.compile() backend='inductor'; True="d
 overlap_mask: True # (bool) merge instance masks into one mask during training (segment only)
 dfine_seg_pretrained: # (bool | str, optional) auto or path to official dfine_seg_<scale>_coco.pt initialization
 dfine_seg_backbone_lr: # (float, optional) HGNetv2 LR; inferred from D-FINE-seg scale when unset
+h2_pretrained: # (str, optional) auto/det, seg or a local H2ViT backbone checkpoint
 loopdvr_pretrained: # (bool | str, optional) auto or local .pth for the LoopDVR backbone only
 gtr_pretrained: # (bool | str, optional) auto, obj365, coco or local GTR .pth checkpoint
 

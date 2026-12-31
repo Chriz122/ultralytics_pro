@@ -1,0 +1,49 @@
+# Ultralytics AGPL-3.0
+# maskdino-gtr-s-seg  |  Four-level deformable transformer
+nc: 80
+dino_dim: 256
+mask_dim: 256
+scale: s
+gtr_scale: s
+
+backbone:
+  - [-1, 1, ImageNetNormalize, []] # 0
+  - [-1, 1, GTRBackbone, [192, 3, 12, 4, [3, 7, 11], auto]] # 1
+  - [1, 1, Index, [192, 0]] # 2 stride 16
+  - [1, 1, Index, [192, 1]] # 3 stride 16
+  - [1, 1, Index, [192, 2]] # 4 stride 16
+  - [[2, 3, 4], 1, GTRProjector, [192, [2.0, 1.0, 0.5], 3, true, silu]] # 5
+  - [5, 1, Index, [192, 0]] # 6 P3
+  - [5, 1, Index, [192, 1]] # 7 P4
+  - [5, 1, Index, [192, 2]] # 8 P5
+
+head:
+  - [0, 1, Conv, [32, 3, 2]] # image detail branch
+  - [-1, 1, Conv, [64, 3, 2]] # 10 P2/4
+  # P3-P6 projections [channels, kernel, stride]
+  - [6, 1, DINOInputProj, [dino_dim, 1, 1]] # 11 P3/8
+  - [7, 1, DINOInputProj, [dino_dim, 1, 1]] # 12 P4/16
+  - [8, 1, DINOInputProj, [dino_dim, 1, 1]] # 13 P5/32
+  - [8, 1, DINOInputProj, [dino_dim, 3, 2]] # 14 P6/64 from backbone P5
+
+  # Multi-scale encoder. Repeat the layer or stack rows with different settings.
+  - [[11, 12, 13, 14], 1, DINOEncoderInput, [20.0]] # 15 position temperature
+  - [-1, 6, DINOEncoderLayer, [8, 2048, 4, true]] # 16 [heads, FFN, points, checkpoint]
+  - [-1, 1, DINOEncoderOutput, []] # 17 tokens to feature maps
+
+  # Independent BCHW maps. Conv, AIFI or a custom neck can be inserted here.
+  - [17, 1, Index, [dino_dim, 0]] # 18 encoded P3
+  - [17, 1, Index, [dino_dim, 1]] # 19 encoded P4
+  - [17, 1, Index, [dino_dim, 2]] # 20 encoded P5
+  - [17, 1, Index, [dino_dim, 3]] # 21 encoded P6
+  - [[18, 19, 20, 21], 1, DINOQuerySelect, [nc, 300]] # 22 [nc, queries]
+
+  # Pixel decoder. The output width is independent of dino_dim.
+  - [10, 1, DINOInputProj, [dino_dim, 1, 1]] # 23 P2/4 lateral
+  - [[23, 18], 1, DINOResizeAdd, [bilinear]] # 24 P2 + resized encoded P3
+  - [-1, 1, DINOInputProj, [dino_dim, 3, 1]] # 25 pixel refinement
+  - [-1, 1, nn.ReLU, []] # 26 activation
+  - [-1, 1, MaskDINOProjection, [mask_dim, 1]] # 27 pixel embeddings
+
+  # Decoder repeats = refinement depth
+  - [[22, 27], 9, MaskDINOQueryDecoder, [nc, 100, 8, 2048, 4, 12544, true]] # 28 [nc, DN, heads, FFN, points, mask points, mask init]

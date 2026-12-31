@@ -556,6 +556,8 @@ class Exporter:
             self.metadata["kpt_shape"] = model.model[-1].kpt_shape
             if hasattr(model, "kpt_names"):
                 self.metadata["kpt_names"] = model.kpt_names
+        if getattr(model.model[-1], "mask_format", None) == "maskdino_logits":
+            self.metadata.update(mask_format="maskdino_logits", mask_downsample_ratio=4)
         if getattr(model.model[-1], "end2end", False):
             self.metadata["end2end"] = True
 

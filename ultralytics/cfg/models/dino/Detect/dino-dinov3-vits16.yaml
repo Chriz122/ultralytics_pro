@@ -1,0 +1,35 @@
+# Ultralytics AGPL-3.0
+# dino-dinov3-vits16  |  Four-level deformable transformer
+nc: 80
+dino_dim: 256
+scale: s
+
+backbone:
+  - [-1, 1, nn.Identity, []] # 0 raw RGB, normalized inside LightlyDINOv3Backbone
+  # [name, adapter width, interaction indices, conv width, local weights or null, load_weights]
+  - [0, 1, LightlyDINOv3Backbone, [dinov3/vits16, 256, [5, 8, 11], 32, null, true]] # 1
+  - [1, 1, Index, [256, 0]] # 2 P3
+  - [1, 1, Index, [256, 1]] # 3 P4
+  - [1, 1, Index, [256, 2]] # 4 P5
+
+head:
+  # P3-P6 projections [channels, kernel, stride]
+  - [2, 1, DINOInputProj, [dino_dim, 1, 1]] # 5 P3/8
+  - [3, 1, DINOInputProj, [dino_dim, 1, 1]] # 6 P4/16
+  - [4, 1, DINOInputProj, [dino_dim, 1, 1]] # 7 P5/32
+  - [4, 1, DINOInputProj, [dino_dim, 3, 2]] # 8 P6/64 from backbone P5
+
+  # Multi-scale encoder. Repeat the layer or stack rows with different settings.
+  - [[5, 6, 7, 8], 1, DINOEncoderInput, [20.0]] # 9 position temperature
+  - [-1, 6, DINOEncoderLayer, [8, 2048, 4, true]] # 10 [heads, FFN, points, checkpoint]
+  - [-1, 1, DINOEncoderOutput, []] # 11 tokens to feature maps
+
+  # Independent BCHW maps. Conv, AIFI or a custom neck can be inserted here.
+  - [11, 1, Index, [dino_dim, 0]] # 12 encoded P3
+  - [11, 1, Index, [dino_dim, 1]] # 13 encoded P4
+  - [11, 1, Index, [dino_dim, 2]] # 14 encoded P5
+  - [11, 1, Index, [dino_dim, 3]] # 15 encoded P6
+  - [[12, 13, 14, 15], 1, DINOQuerySelect, [nc, 900]] # 16 [nc, queries]
+
+  # Decoder repeats = refinement depth
+  - [[16], 6, DINOQueryDecoder, [nc, 100, 8, 2048, 4]] # 17 [nc, DN, heads, FFN, points]

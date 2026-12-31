@@ -9,6 +9,7 @@ from typing import Any
 import torch
 
 from ultralytics.models.yolo.detect import DetectionTrainer
+from ultralytics.nn.dino import DINOQueryDecoder
 from ultralytics.nn.rtdetrv4 import GTRSegmentDecoder, RTDETRv4TaskHead
 from ultralytics.nn.tasks import (
     RTDETRDetectionModel,
@@ -35,6 +36,48 @@ GTR_SEG_BACKBONE_LR = {"s": 1.5e-5, "m": 1.5e-5, "l": 2.5e-6, "x": 2.5e-6}
 RIO_OBB_BASE_LR = {"n": 2.0e-4, "s": 1.0e-4, "m": 1.0e-4, "l": 8.0e-5, "x": 8.0e-5}
 RIO_OBB_BACKBONE_LR = {"n": 2.0e-5, "s": 1.0e-5, "m": 1.0e-5, "l": 8.0e-6, "x": 8.0e-6}
 RIO_OBB_WEIGHT_DECAY = {"n": 1.0e-4, "s": 1.0e-4, "m": 1.0e-4, "l": 1.25e-4, "x": 1.25e-4}
+
+
+def _uses_dino(cfg):
+    return bool(cfg.get("head")) and cfg["head"][-1][2] in {
+        "DINODetectDecoder", "MaskDINOSegmentDecoder", "DINOQueryDecoder", "MaskDINOQueryDecoder"
+    }
+
+
+def _dino_defaults(overrides):
+    overrides.setdefault("optimizer", "AdamW")
+    overrides.setdefault("lr0", 1e-4)
+    overrides.setdefault("momentum", 0.9)
+    overrides.setdefault("weight_decay", 1e-4)
+    overrides.setdefault("warmup_bias_lr", 0.0)
+    overrides.setdefault("clip_grad", 0.1)
+    overrides.setdefault("amp", False)
+    overrides.setdefault("mosaic", 0.0)
+    overrides.setdefault("close_mosaic", 0)
+    # Loading an Objects365 backbone is opt-in for the new GTR configurations.
+    overrides.setdefault("gtr_pretrained", False)
+
+
+def _checkpoint_cfg(cfg, weights):
+    """A full DINOv3 checkpoint already owns its encoder. Rebuild without the original download/file."""
+    if weights is not None and isinstance(cfg, dict) and _uses_dino(cfg):
+        from copy import deepcopy
+
+        source = getattr(weights, "yaml", {}).get("backbone", ())
+        cfg = deepcopy(cfg)
+        for i, layer in enumerate(cfg["backbone"]):
+            if layer[2] != "LightlyDINOv3Backbone" or i >= len(source) or source[i][2] != layer[2]:
+                continue
+            args = layer[3]
+            defaults = ["dinov3/vitb16", 256, None, None]
+            encoder = (args or defaults)[0]
+            if encoder == (source[i][3] or defaults)[0]:
+                layer[3] = args[:4] + defaults[len(args):] + [None, False]
+    return cfg
+
+
+def _uses_h2(cfg):
+    return any(block[2] == "H2ViTBackbone" for block in cfg.get("backbone", ()))
 
 
 def _uses_loopdvr(cfg):
@@ -79,13 +122,15 @@ class RTDETRTrainer(DetectionTrainer):
     """
 
     def __init__(self, cfg=DEFAULT_CFG, overrides: dict | None = None, _callbacks: dict | None = None):
-        """Use transformer defaults for fresh LoopDVR detect/pose runs. Keep explicit choices and resumes."""
+        """Use transformer defaults for fresh LoopDVR or H2ViT detect/pose runs. Keep explicit choices and resumes."""
         overrides = dict(overrides or {})
         if overrides.get("task", "detect") in {"detect", "pose"} and not overrides.get("resume"):
             model_cfg = overrides.get("model")
             if isinstance(model_cfg, (str, Path)) and Path(model_cfg).suffix in {".yaml", ".yml"}:
                 model_cfg = yaml_model_load(model_cfg)
-            if isinstance(model_cfg, dict) and _uses_loopdvr(model_cfg):
+            if isinstance(model_cfg, dict) and _uses_dino(model_cfg):
+                _dino_defaults(overrides)
+            elif isinstance(model_cfg, dict) and (_uses_loopdvr(model_cfg) or _uses_h2(model_cfg)):
                 # Bias groups include LoopAdapter's two residual coefficients, initially 1 and 0.
                 overrides.setdefault("optimizer", "AdamW")
                 if str(overrides["optimizer"]).lower() == "adamw":
@@ -119,6 +164,7 @@ class RTDETRTrainer(DetectionTrainer):
         Returns:
             (RTDETRDetectionModel): Initialized model.
         """
+        cfg = _checkpoint_cfg(cfg, weights)
         model = RTDETRDetectionModel(cfg, nc=self.data["nc"], ch=self.data["channels"], verbose=verbose and RANK == -1)
         if weights:
             model.load(weights)
@@ -127,8 +173,12 @@ class RTDETRTrainer(DetectionTrainer):
         return model
 
     def _initialize_backbone(self, model):
-        """An explicit LoopDVR source applies to fresh models only, never resumed checkpoints."""
-        if self.args.loopdvr_pretrained:
+        """An explicit backbone source applies to fresh models only, never resumed checkpoints."""
+        if getattr(self.args, "h2_pretrained", None):
+            if self.args.loopdvr_pretrained or self.args.gtr_pretrained:
+                raise ValueError("Choose one backbone initializer: h2_pretrained, loopdvr_pretrained or gtr_pretrained.")
+            model.load_h2_pretrained(self.args.h2_pretrained)
+        elif self.args.loopdvr_pretrained:
             if self.args.gtr_pretrained:
                 raise ValueError("Choose just one of loopdvr_pretrained and gtr_pretrained.")
             model.load_loopdvr_pretrained(self.args.loopdvr_pretrained)
@@ -166,7 +216,7 @@ class RTDETRTrainer(DetectionTrainer):
         head = layers[-1] if len(layers) else None
         if hasattr(head, "backbone"):
             return {id(parameter) for parameter in head.backbone.parameters()}
-        backbone_types = {"HGNetv2", "HGNetv2Stem", "HGNetv2Stage", "GTRBackbone", "LoopDVRBackbone"}
+        backbone_types = {"HGNetv2", "HGNetv2Stem", "HGNetv2Stage", "GTRBackbone", "LoopDVRBackbone", "H2ViTBackbone"}
         return {
             id(parameter)
             for module in layers
@@ -272,7 +322,9 @@ class RTDETRTrainer(DetectionTrainer):
         if hasattr(model, "student_model"):
             model = model.student_model
         self.loss_names = (
-            ("box_loss", "cls_loss", "local_loss")
+            ("l1_loss", "cls_loss", "giou_loss")
+            if isinstance(model.model[-1], DINOQueryDecoder)
+            else ("box_loss", "cls_loss", "local_loss")
             if isinstance(model.model[-1], RTDETRv4TaskHead)
             else ("giou_loss", "cls_loss", "l1_loss")
         )
@@ -310,7 +362,7 @@ class RTDETROBBTrainer(RTDETRTrainer):
                 overrides.setdefault("rio_obb_backbone_lr", RIO_OBB_BACKBONE_LR[scale])
         if overrides.get("rio_obb_pretrained") is None:
             use_rio_weights = overrides.get("pretrained") is not False and not (
-                model_yaml.get("gtr_scale") or _uses_loopdvr(model_yaml)
+                model_yaml.get("gtr_scale") or _uses_loopdvr(model_yaml) or _uses_h2(model_yaml)
             )
             overrides["rio_obb_pretrained"] = "auto" if use_rio_weights else False
         super().__init__(cfg, overrides, _callbacks)
@@ -370,10 +422,15 @@ class RTDETROBBTrainer(RTDETRTrainer):
 
 
 class RTDETRSegmentationTrainer(RTDETRTrainer):
-    """Train D-FINE-seg and native GTR instance-segmentation heads."""
+    """Train D-FINE-seg, MaskDINO and GTR instance-segmentation heads."""
 
     def __init__(self, cfg=DEFAULT_CFG, overrides: dict | None = None, _callbacks: dict | None = None):
         overrides = dict(overrides or {})
+        model_path = Path(str(overrides.get("model", "")))
+        model_yaml = yaml_model_load(model_path) if model_path.suffix in {".yaml", ".yml"} else {}
+        if _uses_dino(model_yaml) and not overrides.get("resume"):
+            _dino_defaults(overrides)
+            overrides["dfine_seg_pretrained"] = False
         self._seg_lr_explicit = "lr0" in overrides
         self._seg_amp_explicit = "amp" in overrides
         self._seg_decay_explicit = "weight_decay" in overrides
@@ -384,8 +441,6 @@ class RTDETRSegmentationTrainer(RTDETRTrainer):
         overrides.setdefault("close_mosaic", 5)
         overrides.setdefault("optimizer", "AdamW")
         overrides.setdefault("clip_grad", 0.1)
-        model_path = Path(str(overrides.get("model", "")))
-        model_yaml = yaml_model_load(model_path) if model_path.suffix in {".yaml", ".yml"} else {}
         gtr_seg = bool(model_yaml) and model_yaml["head"][-1][2] == "GTRSegmentDecoder"
         if gtr_seg:
             scale = model_yaml.get("scale")
@@ -397,7 +452,7 @@ class RTDETRSegmentationTrainer(RTDETRTrainer):
             overrides.setdefault("weight_decay", 1.25e-4)
         if overrides.get("dfine_seg_pretrained") is None:
             use_dfine_weights = overrides.get("pretrained") is not False and not (
-                model_yaml.get("gtr_scale") or _uses_loopdvr(model_yaml)
+                model_yaml.get("gtr_scale") or _uses_loopdvr(model_yaml) or _uses_h2(model_yaml)
             )
             overrides["dfine_seg_pretrained"] = "auto" if use_dfine_weights else False
 
@@ -412,6 +467,7 @@ class RTDETRSegmentationTrainer(RTDETRTrainer):
         self, cfg: dict | str | None = None, weights: str | Path | None = None, verbose: bool = True
     ) -> RTDETRSegmentationModel:
         """Build the integrated RT-DETRv4 segmentation model."""
+        cfg = _checkpoint_cfg(cfg, weights)
         model = self.set_model_names_for_load(
             RTDETRSegmentationModel(cfg, nc=self.data["nc"], ch=self.data["channels"], verbose=verbose and RANK == -1)
         )
@@ -425,7 +481,9 @@ class RTDETRSegmentationTrainer(RTDETRTrainer):
             model.load(weights)
         else:
             self._initialize_backbone(model)
-            if not gtr_seg and self.args.dfine_seg_pretrained:
+            if self.args.dfine_seg_pretrained and not isinstance(
+                model.model[-1], (GTRSegmentDecoder, DINOQueryDecoder)
+            ):
                 model.load_dfine_seg_pretrained(self.args.dfine_seg_pretrained)
         return model
 
@@ -433,6 +491,10 @@ class RTDETRSegmentationTrainer(RTDETRTrainer):
         """Build AdamW with the scale-specific low LR used for the pretrained HGNetv2 backbone."""
         core = unwrap_model(model)
         head = getattr(core, "student_model", core).model[-1]
+        if isinstance(head, DINOQueryDecoder) and head.segment:
+            return self._build_backbone_optimizer(
+                model, name, lr, momentum, decay, iterations, self.args.dfine_seg_backbone_lr, "MaskDINO"
+            )
         gtr_seg = isinstance(head, GTRSegmentDecoder)
         scale = self._model_scale(core)
         if scale and not self._seg_lr_explicit and not self.resume:
@@ -447,7 +509,13 @@ class RTDETRSegmentationTrainer(RTDETRTrainer):
 
     def get_validator(self):
         """Return the mask-aware RT-DETR validator."""
-        self.loss_names = "box_loss", "cls_loss", "local_loss", "mask_loss"
+        core = unwrap_model(self.model)
+        head = getattr(core, "student_model", core).model[-1]
+        self.loss_names = (
+            ("l1_loss", "cls_loss", "giou_loss", "mask_loss", "dice_loss")
+            if isinstance(head, DINOQueryDecoder) and head.segment
+            else ("box_loss", "cls_loss", "local_loss", "mask_loss")
+        )
         return RTDETRSegmentationValidator(
             self.test_loader, save_dir=self.save_dir, args=copy(self.args), _callbacks=self.callbacks
         )

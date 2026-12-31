@@ -1,0 +1,30 @@
+# Ultralytics AGPL-3.0
+# dino-hgnetv2-s-aifi  |  Three levels, a custom P3 projection and AIFI on P5
+nc: 80
+dino_dim: 128
+scale: s
+
+backbone:
+  # [from, repeats, module, args]
+  - [-1, 1, ImageNetNormalize, []] # 0 input normalization
+  - [-1, 1, HGNetv2Stem, [16, 16, true]] # 1 stem, P2/4
+  - [-1, 1, HGNetv2Stage, [16, 64, 1, 3, false, false, 3, true]] # 2 stage 1, P2/4
+  - [-1, 1, HGNetv2Stage, [32, 256, 1, 3, true, false, 3, true]] # 3 stage 2, P3/8
+  - [-1, 1, HGNetv2Stage, [64, 512, 2, 3, true, true, 5, true]] # 4 stage 3, P4/16
+  - [-1, 1, HGNetv2Stage, [128, 1024, 1, 3, true, true, 5, true]] # 5 stage 4, P5/32
+
+head:
+  # Standard Conv may replace an individual projection. P6 is omitted in this example.
+  - [3, 1, Conv, [dino_dim, 1, 1]] # 6 P3
+  - [4, 1, DINOInputProj, [dino_dim, 1, 1]] # 7 P4
+  - [5, 1, DINOInputProj, [dino_dim, 1, 1]] # 8 P5
+  - [[6, 7, 8], 1, DINOEncoderInput, [20.0]] # 9
+  - [-1, 1, DINOEncoderLayer, [4, 512, 2, false]] # 10
+  - [-1, 2, DINOEncoderLayer, [8, 768, 4, true]] # 11
+  - [-1, 1, DINOEncoderOutput, []] # 12
+  - [12, 1, Index, [dino_dim, 0]] # 13 P3
+  - [12, 1, Index, [dino_dim, 1]] # 14 P4
+  - [12, 1, Index, [dino_dim, 2]] # 15 P5
+  - [-1, 1, AIFI, [512, 4]] # 16 P5 refined with self-attention
+  - [[13, 14, 16], 1, DINOQuerySelect, [nc, 150]] # 17
+  - [[17], 3, DINOQueryDecoder, [nc, 50, 4, 768, 4]] # 18

@@ -7,6 +7,32 @@ import torch
 from torch import Tensor, nn
 
 
+def load_lightly_vit(name, weights=None, load_weights=True):
+    """Use the pinned wrapper API for both teachers and the existing frozen DINOv3 backbone."""
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        installed = version("lightly-train")
+    except PackageNotFoundError:
+        installed = "missing"
+    if installed != "0.17.0":
+        raise ImportError(
+            f"DINOv3 requires lightly-train==0.17.0 (found {installed}). "
+            'Run python -m pip install -e ".[dinov3]" from the project root.'
+        )
+    if not str(name).startswith("dinov3/vit"):
+        raise ValueError(f"Expected a LightlyTrain DINOv3 ViT, e.g. dinov3/vitb16, received {name!r}.")
+    from lightly_train._models.package_helpers import get_wrapped_model
+
+    model_args = None
+    if weights is not None:
+        path = Path(weights).expanduser()
+        if not path.is_file():
+            raise FileNotFoundError(f"Local DINOv3 ViT weights not found: {path}")
+        model_args = {"weights": str(path.resolve())}
+    return get_wrapped_model(model=str(name), num_input_channels=3, model_args=model_args, load_weights=load_weights)
+
+
 class LightlyDINOv3Backbone(nn.Module):
     """Frozen LightlyTrain DINOv3 ViT with a trainable three-scale detection adapter.
 
@@ -51,22 +77,9 @@ class LightlyDINOv3Backbone(nn.Module):
         if weights is not None and not load_weights:
             raise ValueError("weights requires load_weights=True.")
 
-        try:
-            from lightly_train._models.package_helpers import get_wrapped_model
-            from lightly_train._task_models.ltdetr_object_detection.dino_vit_wrapper import DINOSTAs
-        except ImportError as error:
-            raise ImportError(
-                "LightlyDINOv3Backbone requires lightly-train>=0.16.4,<0.17. "
-                "Install this project with `python -m pip install -e '.[rtdetrv4]'`."
-            ) from error
+        wrapped_model = load_lightly_vit(model_name, weights, bool(load_weights))
+        from lightly_train._task_models.ltdetr_object_detection.dino_vit_wrapper import DINOSTAs
 
-        model_args = {"weights": str(weights)} if weights is not None else None
-        wrapped_model = get_wrapped_model(
-            model=str(model_name),
-            num_input_channels=3,
-            model_args=model_args,
-            load_weights=bool(load_weights),
-        )
         required_api = ("feature_dim", "patch_size", "multiscale_feature_dims", "forward_multiscale_features")
         missing = [name for name in required_api if not hasattr(wrapped_model, name)]
         if missing:

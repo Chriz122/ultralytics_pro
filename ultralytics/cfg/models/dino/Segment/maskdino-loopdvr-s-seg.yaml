@@ -1,0 +1,45 @@
+# Ultralytics AGPL-3.0
+# maskdino-loopdvr-s-seg  |  Four-level deformable transformer
+nc: 80
+dino_dim: 256
+mask_dim: 256
+scale: s
+
+backbone:
+  - [-1, 1, ImageNetNormalize, []] # 0
+  # [embed_dim, heads, ffn_ratio, proj_dim, group_sizes, interaction_indexes, adapter_hidden_dim]
+  - [-1, 1, LoopDVRBackbone, [192, 3, 4.0, null, [2, 2, 2, 3, 2, 1], [10, 11], 192]] # 1
+  - [1, 1, Index, [192, 0]] # 2 P3/8
+  - [1, 1, Index, [192, 1]] # 3 P4/16
+  - [1, 1, Index, [192, 2]] # 4 P5/32
+
+head:
+  - [0, 1, Conv, [32, 3, 2]] # image detail branch
+  - [-1, 1, Conv, [64, 3, 2]] # 6 P2/4
+  # P3-P6 projections [channels, kernel, stride]
+  - [2, 1, DINOInputProj, [dino_dim, 1, 1]] # 7 P3/8
+  - [3, 1, DINOInputProj, [dino_dim, 1, 1]] # 8 P4/16
+  - [4, 1, DINOInputProj, [dino_dim, 1, 1]] # 9 P5/32
+  - [4, 1, DINOInputProj, [dino_dim, 3, 2]] # 10 P6/64 from backbone P5
+
+  # Multi-scale encoder. Repeat the layer or stack rows with different settings.
+  - [[7, 8, 9, 10], 1, DINOEncoderInput, [20.0]] # 11 position temperature
+  - [-1, 6, DINOEncoderLayer, [8, 2048, 4, true]] # 12 [heads, FFN, points, checkpoint]
+  - [-1, 1, DINOEncoderOutput, []] # 13 tokens to feature maps
+
+  # Independent BCHW maps. Conv, AIFI or a custom neck can be inserted here.
+  - [13, 1, Index, [dino_dim, 0]] # 14 encoded P3
+  - [13, 1, Index, [dino_dim, 1]] # 15 encoded P4
+  - [13, 1, Index, [dino_dim, 2]] # 16 encoded P5
+  - [13, 1, Index, [dino_dim, 3]] # 17 encoded P6
+  - [[14, 15, 16, 17], 1, DINOQuerySelect, [nc, 300]] # 18 [nc, queries]
+
+  # Pixel decoder. The output width is independent of dino_dim.
+  - [6, 1, DINOInputProj, [dino_dim, 1, 1]] # 19 P2/4 lateral
+  - [[19, 14], 1, DINOResizeAdd, [bilinear]] # 20 P2 + resized encoded P3
+  - [-1, 1, DINOInputProj, [dino_dim, 3, 1]] # 21 pixel refinement
+  - [-1, 1, nn.ReLU, []] # 22 activation
+  - [-1, 1, MaskDINOProjection, [mask_dim, 1]] # 23 pixel embeddings
+
+  # Decoder repeats = refinement depth
+  - [[18, 23], 9, MaskDINOQueryDecoder, [nc, 100, 8, 2048, 4, 12544, true]] # 24 [nc, DN, heads, FFN, points, mask points, mask init]

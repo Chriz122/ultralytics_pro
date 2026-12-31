@@ -28,7 +28,21 @@ from ultralytics.nn.modules.PKINetv2 import pkinetv2_t
 from ultralytics.nn.modules.attention_blocks import C3k2_AttnRes, SPPF_AttnRes_Pyramid, A2C2f_AttnRes, A2C2f_5_RoPEMixed_AttnRes, A2C2f_5, LaSt_A2C2f, D3C2f, RepDown
 from ultralytics.nn.modules.extra_heads import RTMOPose, RLEPose, AttnResDetect, AttnResPose, AttnResOBB
 from ultralytics.utils.loss import RTMOPoseLoss, RLEPoseLoss
+from ultralytics.nn.dino import (
+    DINODetectDecoder,
+    DINOEncoderInput,
+    DINOEncoderLayer,
+    DINOEncoderOutput,
+    DINOInputProj,
+    DINOQueryDecoder,
+    DINOQuerySelect,
+    DINOResizeAdd,
+    MaskDINOProjection,
+    MaskDINOQueryDecoder,
+    MaskDINOSegmentDecoder,
+)
 from ultralytics.nn.rtdetrv4 import (
+    H2ViTBackbone,
     LoopDVRBackbone,
     LoopRiOv2OBBDecoder,
     LoopRTDETRv4DetectDecoder,
@@ -1216,7 +1230,7 @@ class BaseModel(torch.nn.Module):
                 # 修復點：確保無論是否啟用 use_gc，普通層的輸出都會被正確保存至 y 中
                 y.append(x if m.i in self.save else None)  # save output   
 
-            if visualize:
+            if visualize and isinstance(x, torch.Tensor):
                 feature_visualization(x, m.type, m.i, save_dir=visualize)
             if m.i in embed:
                 embeddings.append(torch.nn.functional.adaptive_avg_pool2d(x, (1, 1)).squeeze(-1).squeeze(-1))  # flatten
@@ -1405,6 +1419,14 @@ class BaseModel(torch.nn.Module):
         """
         model = weights["model"] if isinstance(weights, dict) else weights  # torchvision models are not dicts
         csd = model.float().state_dict()  # checkpoint state_dict as FP32
+        if isinstance(self, RTDETRDetectionModel) and isinstance(self.model[-1], DINOQueryDecoder):
+            from ultralytics.nn.dino.transfer import remap_dino_state
+
+            csd = remap_dino_state(csd, model, self)
+
+        # Remap classification head rows by class-name when nc differs (e.g. Obj365 -> COCO fine-tune)
+        cls_remapped = self._remap_cls_by_names(csd, model, verbose=verbose)
+
         updated_csd = intersect_dicts(csd, self.state_dict())  # intersect
         self.load_state_dict(updated_csd, strict=False)  # load
         len_updated_csd = len(updated_csd)
@@ -1520,9 +1542,24 @@ class DetectionModel(BaseModel):
 
         # Init weights, biases
         initialize_weights(self)
+        # Restore the PyTorch BatchNorm settings used by the released H2ViT weights.
+        for layer in self.model:
+            if isinstance(layer, H2ViTBackbone):
+                for module in layer.modules():
+                    if isinstance(module, nn.BatchNorm2d):
+                        module.eps, module.momentum = 1e-5, 0.1
         if verbose:
             self.info()
             LOGGER.info("")
+
+    def load_h2_pretrained(self, source="auto") -> dict:
+        """Initialize only the native H2ViT stages, leaving the neck and task head untouched."""
+        layers = [m for m in self.model if isinstance(m, H2ViTBackbone)]
+        if len(layers) != 1:
+            raise ValueError("h2_pretrained requires exactly one H2ViTBackbone in the model YAML.")
+        result = layers[0].load_pretrained(source)
+        LOGGER.info(f"H2ViT: loaded {result['loaded']} tensors for {result['model_id']}.")
+        return result
 
     @property
     def end2end(self):
@@ -1883,6 +1920,11 @@ class RTDETRDetectionModel(DetectionModel):
 
     def init_criterion(self):
         """Initialize the loss criterion for the RTDETRDetectionModel."""
+        if isinstance(self.model[-1], DINOQueryDecoder):
+            from ultralytics.nn.dino.criterion import DINOCriterion
+
+            head = self.model[-1]
+            return DINOCriterion(True, head.mask_points) if head.segment else DINOCriterion()
         if isinstance(self.model[-1], RTDETRv4TaskHead):
             from ultralytics.nn.rtdetrv4.criteria import (
                 build_detection_criterion,
@@ -1981,7 +2023,7 @@ class RTDETRDetectionModel(DetectionModel):
             if valid_obb is not None:
                 select &= valid_obb
             target = {"labels": labels[select], "boxes": boxes[select]}
-            if isinstance(head, (RTDETRv4Segment, GTRSegmentDecoder)):
+            if isinstance(head, (RTDETRv4Segment, GTRSegmentDecoder, MaskDINOQueryDecoder)):
                 if masks is None:
                     raise KeyError("RT-DETRv4 segmentation training requires batch['masks'].")
                 model_args = getattr(self, "args", None)
@@ -2031,7 +2073,12 @@ class RTDETRDetectionModel(DetectionModel):
         dfine_loss = grouped("loss_fgl", "loss_ddf")
         cls_loss = grouped("loss_mal", "loss_vfl", "loss_focal", "loss_ce")
         head = self.model[-1]
-        if isinstance(head, RiOv2OBB):
+        if isinstance(head, DINOQueryDecoder):
+            parts = [grouped("loss_bbox"), cls_loss, grouped("loss_giou")]
+            if head.segment:
+                parts.extend((grouped("loss_mask_bce"), grouped("loss_mask_dice")))
+            loss_items = torch.stack(parts)
+        elif isinstance(head, RiOv2OBB):
             loss_items = torch.stack((grouped("loss_l1", "loss_kld"), cls_loss, dfine_loss, grouped("loss_angle_fgl")))
         elif isinstance(head, RTDETRv4Pose):
             loss_items = torch.stack((box_loss + dfine_loss, grouped("loss_keypoints", "loss_oks"), cls_loss))
@@ -2065,7 +2112,7 @@ class RTDETRDetectionModel(DetectionModel):
                 self._profile_one_layer(m, x, dt)
             x = m(x)  # run
             y.append(x if m.i in self.save else None)  # save output
-            if visualize:
+            if visualize and isinstance(x, torch.Tensor):
                 feature_visualization(x, m.type, m.i, save_dir=visualize)
             if m.i in embed:
                 embeddings.append(torch.nn.functional.adaptive_avg_pool2d(x, (1, 1)).squeeze(-1).squeeze(-1))  # flatten
@@ -2258,7 +2305,7 @@ class WorldModel(DetectionModel):
                 x = m(x)  # run
 
             y.append(x if m.i in self.save else None)  # save output
-            if visualize:
+            if visualize and isinstance(x, torch.Tensor):
                 feature_visualization(x, m.type, m.i, save_dir=visualize)
             if m.i in embed:
                 embeddings.append(torch.nn.functional.adaptive_avg_pool2d(x, (1, 1)).squeeze(-1).squeeze(-1))  # flatten
@@ -2501,7 +2548,7 @@ class YOLOEModel(DetectionModel):
             x = m(x)  # run
 
             y.append(x if m.i in self.save else None)  # save output
-            if visualize:
+            if visualize and isinstance(x, torch.Tensor):
                 feature_visualization(x, m.type, m.i, save_dir=visualize)
             if m.i in embed:
                 embeddings.append(torch.nn.functional.adaptive_avg_pool2d(x, (1, 1)).squeeze(-1).squeeze(-1))  # flatten
@@ -3352,6 +3399,13 @@ def parse_model(d, ch, verbose=True):
         )  # get module
         for j, a in enumerate(args):
             if isinstance(a, str):
+                if a in {"dino_dim", "mask_dim"} and a in d:
+                    args[j] = int(d[a])
+                    continue
+                if j == 0 and m is H2ViTBackbone and a in {"s", "m", "l", "x"}:
+                    continue  # literal "m" otherwise resolves to the module type
+                if j == 1 and m in {RiOv2OBB, RiOv2OBBDecoder, LoopRiOv2OBBDecoder} and a in RiOv2OBB.scale_configs:
+                    continue  # literal "n"/"m" scales otherwise collide with parser locals
                 with contextlib.suppress(ValueError):
                     args[j] = locals()[a] if a in locals() else ast.literal_eval(a)
         n = n_ = max(round(n * depth), 1) if n > 1 else n  # depth gain
@@ -3394,6 +3448,55 @@ def parse_model(d, ch, verbose=True):
         elif m in {HGNetv2Stem, HGNetv2Stage}:
             c2 = args[1]
             args = [ch[f], *args]
+        elif m in {DINOInputProj, MaskDINOProjection}:
+            c2 = args[0]
+            args = [ch[f], *args]
+        elif m in {DINOEncoderInput, DINOQuerySelect}:
+            f = [f] if isinstance(f, int) else f
+            if not f:
+                raise ValueError(f"{m.__name__} needs at least one input feature map.")
+            c2 = ch[f[0]]
+            args.insert(0 if m is DINOEncoderInput else 1, [ch[x] for x in f])
+        elif m in {DINOEncoderLayer, DINOEncoderOutput}:
+            source = layers[f]
+            if isinstance(source, nn.Sequential):
+                source = source[0]
+            if not isinstance(source, (DINOEncoderInput, DINOEncoderLayer)):
+                raise ValueError(f"{m.__name__} expects DINOEncoderInput or DINOEncoderLayer.")
+            c2 = ch[f]
+            if m is DINOEncoderLayer:
+                if n < 1:
+                    raise ValueError("DINOEncoderLayer needs at least one repeat. Remove the row to bypass it.")
+                args = [c2, source.num_levels, *args]
+        elif m is DINOResizeAdd:
+            if not isinstance(f, list) or len(f) != 2 or ch[f[0]] != ch[f[1]]:
+                raise ValueError("DINOResizeAdd needs [lateral, coarse] with the same channel count.")
+            c2 = ch[f[0]]
+        elif m in {DINOQueryDecoder, MaskDINOQueryDecoder}:
+            f = [f] if isinstance(f, int) else f
+            if not f or not isinstance(layers[f[0]], DINOQuerySelect):
+                raise ValueError(f"{m.__name__} needs DINOQuerySelect as its first input.")
+            selector = layers[f[0]]
+            if selector.nc != args[0]:
+                raise ValueError("Use the same nc for query selection and decoding.")
+            c2 = ch[f[0]]
+            args = [args[0], [ch[x] for x in f], selector.num_queries, selector.num_levels, n, *args[1:]]
+            n = 1  # Repeat iterative decoder layers inside one task head, preserving DN and auxiliary outputs.
+        elif m is LightlyDINOv3Backbone:
+            # A single graph node returns three features selected by Index. The ViT takes RGB directly.
+            c2 = args[1] if len(args) > 1 else 256
+        elif m is H2ViTBackbone:
+            from ultralytics.nn.rtdetrv4.h2detr import H2_PRESETS
+
+            # Index nodes select the three real levels. Do not use the legacy virtual-index path.
+            c2 = (args[4] if len(args) > 4 else None) or H2_PRESETS[args[0] if args else "s"][4]
+            args = [ch[f], *args]
+        elif m is GTRBackbone:
+            c2 = args[0]
+            args = [ch[f], *args]
+        elif m is GTRProjector:
+            c2 = args[0]
+            args = [[ch[x] for x in f], *args]
         elif m is LoopDVRBackbone:
             c2 = (args[3] if len(args) > 3 else None) or args[0]
             args = [ch[f], *args]
@@ -3418,7 +3521,8 @@ def parse_model(d, ch, verbose=True):
             dim, blocks, kernel, patch, ffn, dropout = args
             args = [c2, dim, ffn, blocks, dim // 4, dropout, dropout, dropout, patch, patch, kernel]
         elif m is AIFI:
-            args = [ch[f], *args]
+            c2 = ch[f]
+            args = [c2, *args]
         elif m in frozenset({HGStem, HGBlock, Light_HGBlock}):
             c1, cm, c2 = ch[f], args[0], args[1]
             args = [c1, cm, c2, *args[2:]]
@@ -3782,7 +3886,7 @@ def yaml_model_load(path):
     if yaml_file is None:
         yaml_file = check_yaml(unified_path, hard=False) or check_yaml(path)
     d = YAML.load(yaml_file)  # model dict
-    d["scale"] = guess_model_scale(path)
+    d["scale"] = guess_model_scale(path) or d.get("scale", "")
     d["yaml_file"] = str(path)
     return d
 
@@ -3822,9 +3926,9 @@ def guess_model_task(model):
         m = cfg["head"][-1][-2].lower()  # output module name
         if m in {"classify", "classifier", "cls", "fc"}:
             return "classify"
-        if "detect" in m or m == "rtdetrdecoder":
+        if "detect" in m or m in {"rtdetrdecoder", "dinoquerydecoder"}:
             return "detect"
-        if "segment" in m:
+        if "segment" in m or m == "maskdinoquerydecoder":
             return "segment"
         if "pose" in m:
             return "pose"
@@ -3844,6 +3948,8 @@ def guess_model_task(model):
             with contextlib.suppress(Exception):
                 return cfg2task(eval(x))  # nosec B307: safe eval of known attribute paths
         for m in model.modules():
+            if isinstance(m, DINOQueryDecoder):
+                return m.task
             if isinstance(m, (Segment, MAFSegment, ISegment, YOLOESegment)):
                 return "segment"
             elif isinstance(m, Classify):

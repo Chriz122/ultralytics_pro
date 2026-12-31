@@ -102,13 +102,13 @@ class RTDETRSegmentationPredictor(RTDETRPredictor):
         super().__init__(cfg, overrides, _callbacks)
 
     def postprocess(self, preds, img, orig_imgs):
-        """Decode native GTR mask logits or D-FINE-seg mask probabilities into Results."""
+        """Decode native GTR/MaskDINO mask logits or D-FINE-seg mask probabilities into Results."""
         if not isinstance(preds, (list, tuple)) or len(preds) < 2:
             raise TypeError("RT-DETRv4 segmentation expects (detections, mask_values[, raw_outputs]).")
         detections, mask_values = preds[:2]
         metadata = getattr(self.model, "metadata", None) or {}
         head = _find_rtdetrv4_head(self.model)
-        gtr = getattr(head, "mask_format", metadata.get("mask_format")) == "gtr_logits"
+        use_logits = getattr(head, "mask_format", metadata.get("mask_format")) in {"gtr_logits", "maskdino_logits"}
         bboxes, scores, labels = detections.split((4, 1, 1), dim=-1)
         if not isinstance(orig_imgs, list):
             orig_imgs = ops.convert_torch2numpy_batch(orig_imgs)[..., ::-1]
@@ -124,7 +124,7 @@ class RTDETRSegmentationPredictor(RTDETRPredictor):
                 score,
                 label,
                 self.args.conf,
-                None if gtr else getattr(self.args, "iou", 0.7),
+                None if use_logits else getattr(self.args, "iou", 0.7),
                 self.args.max_det,
                 getattr(self.args, "classes", None),
             )
@@ -133,7 +133,7 @@ class RTDETRSegmentationPredictor(RTDETRPredictor):
             pred[..., [0, 2]] *= ow
             pred[..., [1, 3]] *= oh
             values = resize_mask_values(values[keep], (oh, ow))
-            masks = values.gt(0.0) if gtr else cleanup_instance_masks(values.gt(0.5), pred[:, :4])
+            masks = values.gt(0.0) if use_logits else cleanup_instance_masks(values.gt(0.5), pred[:, :4])
             results.append(Results(orig_img, path=img_path, names=self.model.names, boxes=pred, masks=masks))
         return results
 

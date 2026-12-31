@@ -1,0 +1,44 @@
+# Ultralytics AGPL-3.0
+# maskdino-hgnetv2-s-seg  |  Four-level deformable transformer
+nc: 80
+dino_dim: 256
+mask_dim: 256
+scale: s
+
+backbone:
+  # [from, repeats, module, args]
+  - [-1, 1, ImageNetNormalize, []] # 0 input normalization
+  - [-1, 1, HGNetv2Stem, [16, 16, true]] # 1 stem, P2/4
+  - [-1, 1, HGNetv2Stage, [16, 64, 1, 3, false, false, 3, true]] # 2 stage 1, P2/4
+  - [-1, 1, HGNetv2Stage, [32, 256, 1, 3, true, false, 3, true]] # 3 stage 2, P3/8
+  - [-1, 1, HGNetv2Stage, [64, 512, 2, 3, true, true, 5, true]] # 4 stage 3, P4/16
+  - [-1, 1, HGNetv2Stage, [128, 1024, 1, 3, true, true, 5, true]] # 5 stage 4, P5/32
+
+head:
+  # P3-P6 projections [channels, kernel, stride]
+  - [3, 1, DINOInputProj, [dino_dim, 1, 1]] # 6 P3/8
+  - [4, 1, DINOInputProj, [dino_dim, 1, 1]] # 7 P4/16
+  - [5, 1, DINOInputProj, [dino_dim, 1, 1]] # 8 P5/32
+  - [5, 1, DINOInputProj, [dino_dim, 3, 2]] # 9 P6/64 from backbone P5
+
+  # Multi-scale encoder. Repeat the layer or stack rows with different settings.
+  - [[6, 7, 8, 9], 1, DINOEncoderInput, [20.0]] # 10 position temperature
+  - [-1, 6, DINOEncoderLayer, [8, 2048, 4, true]] # 11 [heads, FFN, points, checkpoint]
+  - [-1, 1, DINOEncoderOutput, []] # 12 tokens to feature maps
+
+  # Independent BCHW maps. Conv, AIFI or a custom neck can be inserted here.
+  - [12, 1, Index, [dino_dim, 0]] # 13 encoded P3
+  - [12, 1, Index, [dino_dim, 1]] # 14 encoded P4
+  - [12, 1, Index, [dino_dim, 2]] # 15 encoded P5
+  - [12, 1, Index, [dino_dim, 3]] # 16 encoded P6
+  - [[13, 14, 15, 16], 1, DINOQuerySelect, [nc, 300]] # 17 [nc, queries]
+
+  # Pixel decoder. The output width is independent of dino_dim.
+  - [2, 1, DINOInputProj, [dino_dim, 1, 1]] # 18 P2/4 lateral
+  - [[18, 13], 1, DINOResizeAdd, [bilinear]] # 19 P2 + resized encoded P3
+  - [-1, 1, DINOInputProj, [dino_dim, 3, 1]] # 20 pixel refinement
+  - [-1, 1, nn.ReLU, []] # 21 activation
+  - [-1, 1, MaskDINOProjection, [mask_dim, 1]] # 22 pixel embeddings
+
+  # Decoder repeats = refinement depth
+  - [[17, 22], 9, MaskDINOQueryDecoder, [nc, 100, 8, 2048, 4, 12544, true]] # 23 [nc, DN, heads, FFN, points, mask points, mask init]
